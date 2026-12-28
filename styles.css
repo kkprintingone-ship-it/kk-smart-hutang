@@ -2,3 +2,5 @@
 .danger{background:#ffebeb;color:#b33b3b}.row-action{padding:7px 10px;font-size:11px}
 
 .wallet-name{border:0;background:none;padding:0;color:#24558b;font:inherit;font-weight:700;cursor:pointer;text-align:left}.wallet-name:hover{text-decoration:underline}.wallet-detail-info{padding:18px 21px 8px;display:grid;gap:10px}.wallet-detail-meta{display:flex;justify-content:space-between;gap:12px;font-size:12px}.wallet-detail-meta span{color:#778397}.wallet-detail-table{padding:0 20px 12px;max-height:48vh;overflow:auto}
+
+.wallet-detail-heading{margin:12px 20px 8px;font-size:13px;color:#26364b}
