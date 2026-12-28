@@ -123,7 +123,7 @@ function showWalletDetail(customerId){
  const transactions=state.walletTransactions.filter(t=>String(t.id_pelanggan)===String(customerId)).slice().reverse();
  $("walletDetailTitle").textContent="Detail Titipan — "+customer.nama;
  $("walletDetailInfo").innerHTML='<div class="wallet-detail-meta"><span>Telepon</span><b>'+esc(customer.telepon||"-")+'</b></div><div class="wallet-detail-meta"><span>Saldo saat ini</span><b>'+rupiah(walletBalance(customerId))+'</b></div>';
- $("walletDetailRows").innerHTML=transactions.map(t=>'<tr><td>'+esc(walletDate(t.tanggal))+'</td><td>'+pill(t.jenis)+'</td><td>'+rupiah(t.jumlah)+'</td><td>'+esc(t.keterangan||"-")+'</td></tr>').join("")||'<tr><td colspan="4" class="empty">Belum ada transaksi.</td></tr>';
+ $("walletDetailRows").innerHTML=transactions.map(t=>'<tr><td>'+esc(walletDate(t.tanggal))+'</td><td>'+pill(t.jenis)+'</td><td>'+rupiah(t.jumlah)+'</td><td>'+esc(t.keterangan||"-")+'</td><td><button class="btn light row-action" data-edit-wallet="'+esc(t.id_transaksi)+'">Edit</button> <button class="btn danger row-action" data-delete-wallet="'+esc(t.id_transaksi)+'">Hapus</button></td></tr>').join("")||'<tr><td colspan="5" class="empty">Belum ada transaksi.</td></tr>';
  $("walletDetailDialog").showModal();
 }
 function renderWallet(){
@@ -133,7 +133,7 @@ function renderWallet(){
  $("walletCustomerCount").textContent=active.length;
  $("walletTransactionCount").textContent=state.walletTransactions.length;
  $("walletAccounts").innerHTML=active.filter(a=>{const c=state.customers.find(x=>String(x.id_pelanggan)===String(a.id_pelanggan));return (c?.nama||"").toLowerCase().includes(q);}).map(a=>{const c=state.customers.find(x=>String(x.id_pelanggan)===String(a.id_pelanggan));return '<tr><td><button class="wallet-name" data-wallet-detail="'+esc(a.id_pelanggan)+'">'+esc(c?.nama||"Pelanggan tidak ditemukan")+'</button></td><td>'+esc(c?.telepon||"-")+'</td><td><b>'+rupiah(walletBalance(a.id_pelanggan))+'</b></td></tr>';}).join("")||'<tr><td colspan="3" class="empty">Belum ada saldo titipan.</td></tr>';
- $("walletTransactions").innerHTML=state.walletTransactions.slice().reverse().map(t=>{const c=state.customers.find(x=>String(x.id_pelanggan)===String(t.id_pelanggan));return '<tr><td>'+esc(walletDate(t.tanggal))+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+pill(t.jenis)+'</td><td>'+rupiah(t.jumlah)+'</td><td>'+esc(t.keterangan||"-")+'</td></tr>';}).join("")||'<tr><td colspan="5" class="empty">Belum ada transaksi.</td></tr>';
+ $("walletTransactions").innerHTML=state.walletTransactions.slice().reverse().map(t=>{const c=state.customers.find(x=>String(x.id_pelanggan)===String(t.id_pelanggan));return '<tr><td>'+esc(walletDate(t.tanggal))+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+pill(t.jenis)+'</td><td>'+rupiah(t.jumlah)+'</td><td>'+esc(t.keterangan||"-")+'</td><td><button class="btn light row-action" data-edit-wallet="'+esc(t.id_transaksi)+'">Edit</button> <button class="btn danger row-action" data-delete-wallet="'+esc(t.id_transaksi)+'">Hapus</button></td></tr>';}).join("")||'<tr><td colspan="6" class="empty">Belum ada transaksi.</td></tr>';
 }
 
 function render(){
@@ -208,6 +208,21 @@ $("paymentRows").addEventListener("click",e=>{const print=e.target.closest("[dat
 $("walletSearch").addEventListener("input",renderWallet); 
 $("depositMoney").onclick=()=>walletTransaction("SETOR"); 
 $("withdrawMoney").onclick=()=>walletTransaction("TARIK");
+
+function editWalletTransaction(tid){
+ const t=state.walletTransactions.find(x=>String(x.id_transaksi)===String(tid));if(!t)return;
+ openForm("Edit Transaksi Titip Uang",[{name:"tanggal",label:"Tanggal",type:"date",value:String(t.tanggal||"").slice(0,10)},{name:"jumlah",label:"Jumlah uang (Rp)",type:"number",min:1,value:t.jumlah},{name:"keterangan",label:"Keterangan",required:false,value:t.keterangan||""}],async d=>{
+  d.jumlah=Number(d.jumlah);const balance=walletBalance(t.id_pelanggan)-(t.jenis==="SETOR"?1:-1)*Number(t.jumlah||0)+(t.jenis==="SETOR"?1:-1)*d.jumlah;
+  if(balance<0)throw new Error("Perubahan membuat saldo titipan menjadi minus.");
+  await api("updateWalletTransaction",{transaction:{...t,...d}});await refresh();
+ });
+}
+async function deleteWalletTransaction(tid){
+ const t=state.walletTransactions.find(x=>String(x.id_transaksi)===String(tid));if(!t)return;
+ if(!confirm("Hapus transaksi "+t.jenis+" sebesar "+rupiah(t.jumlah)+"? Saldo akan dihitung ulang."))return;
+ try{await api("deleteWalletTransaction",{id_transaksi:tid});await refresh();}catch(e){alert(e.message);}
+}
+
 function printWalletReceipt(transaction, customer, balance, w){
  const dateValue=String(transaction.tanggal||"");
  const date=dateValue.includes("T")?new Date(dateValue):new Date(dateValue+"T00:00:00");
@@ -289,6 +304,9 @@ $("testConnection").onclick=async()=>{try{const r=await api("getAll");$("setting
 $("exportCsv").onclick=()=>{const rows=[["Tanggal","Pelanggan","Keterangan","Jumlah Hutang","Terbayar","Sisa","Status"],...state.debts.map(d=>[d.tanggal,state.customers.find(c=>c.id_pelanggan===d.id_pelanggan)?.nama||"",d.keterangan,d.jumlah_awal,paymentTotal(d.id_hutang),debtBalance(d),debtStatus(d)])];const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.download="laporan-kk-smart-hutang.csv";a.click();URL.revokeObjectURL(a.href);};
 $("apiUrl").value=state.apiUrl;render();refresh();
 $("walletAccounts").addEventListener("click",e=>{const b=e.target.closest("[data-wallet-detail]");if(b)showWalletDetail(b.dataset.walletDetail);});
+
+$("walletTransactions").addEventListener("click",e=>{const a=e.target.closest("[data-edit-wallet]"),d=e.target.closest("[data-delete-wallet]");if(a)editWalletTransaction(a.dataset.editWallet);if(d)deleteWalletTransaction(d.dataset.deleteWallet);});
+$("walletDetailRows").addEventListener("click",e=>{const a=e.target.closest("[data-edit-wallet]"),d=e.target.closest("[data-delete-wallet]");if(a){$("walletDetailDialog").close();editWalletTransaction(a.dataset.editWallet);}if(d){$("walletDetailDialog").close();deleteWalletTransaction(d.dataset.deleteWallet);}});
 $("closeWalletDetail").onclick=()=>$("walletDetailDialog").close();
 $("closeWalletDetailBottom").onclick=()=>$("walletDetailDialog").close();
 
