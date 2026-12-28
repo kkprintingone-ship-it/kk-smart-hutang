@@ -1,6 +1,6 @@
 /* KK SMART HUTANG - frontend starter */
 const $ = (id) => document.getElementById(id);
-const state = { apiUrl: "", customers: [], debts: [], payments: [], view: "dashboard" };
+const state = { apiUrl: localStorage.getItem("kksh_api_url") || "", customers: [], debts: [], payments: [], view: "dashboard" };
 const rupiah = (n) => new Intl.NumberFormat("id-ID", {style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n)||0);
 const today = () => new Date().toISOString().slice(0,10);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -30,13 +30,24 @@ function openForm(title, fields, onSave){
   };
 }
 
-async function api(action, payload={}){
-  if(!state.apiUrl) throw new Error("URL Google Apps Script belum diatur. Buka Pengaturan.");
-  const response=await fetch(state.apiUrl,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action,...payload})});
-  if(!response.ok)throw new Error("Server merespons HTTP "+response.status);
-  const data=await response.json();
-  if(data.success===false)throw new Error(data.message||"Permintaan gagal.");
-  return data;
+function api(action, payload={}){
+  if(!state.apiUrl) return Promise.reject(new Error("URL Google Apps Script belum diatur. Buka Pengaturan."));
+  return new Promise((resolve,reject)=>{
+    const callback="kksh_jsonp_"+Date.now()+"_"+Math.random().toString(36).slice(2);
+    const script=document.createElement("script");
+    let timer=setTimeout(()=>finish(new Error("Waktu koneksi habis. Periksa URL Web App dan deployment Apps Script.")),25000);
+    function finish(error,data){
+      clearTimeout(timer);
+      try{delete window[callback];}catch(_){window[callback]=undefined;}
+      script.remove();
+      if(error)reject(error);else if(data&&data.success===false)reject(new Error(data.message||"Permintaan gagal."));else resolve(data||{});
+    }
+    window[callback]=(data)=>finish(null,data);
+    script.onerror=()=>finish(new Error("Gagal memuat respons Google Apps Script. Periksa URL dan izin deployment."));
+    const params=new URLSearchParams({action,payload:JSON.stringify(payload),callback});
+    script.src=state.apiUrl+(state.apiUrl.includes("?")?"&":"?")+params.toString();
+    document.head.appendChild(script);
+  });
 }
 async function refresh(){
   if(!state.apiUrl){render();return;}
@@ -82,7 +93,7 @@ $("addPayment").onclick=()=>{
  openForm("Catat Pembayaran",[{name:"id_hutang",label:"Pilih hutang",options:open.map(d=>({value:d.id_hutang,label:(state.customers.find(c=>c.id_pelanggan===d.id_pelanggan)?.nama||"Pelanggan")+" — sisa "+rupiah(debtBalance(d))}))},{name:"tanggal",label:"Tanggal bayar",type:"date",value:today()},{name:"jumlah_bayar",label:"Jumlah pembayaran (Rp)",type:"number",min:1},{name:"catatan",label:"Catatan",required:false}],async d=>{d.jumlah_bayar=Number(d.jumlah_bayar);const debt=state.debts.find(x=>x.id_hutang===d.id_hutang);if(d.jumlah_bayar>debtBalance(debt))throw new Error("Pembayaran melebihi sisa hutang.");await api("addPayment",{payment:{id_pembayaran:id("BYR"),...d}});await refresh();});
 };
 $("customerSearch").addEventListener("input",render);$("debtSearch").addEventListener("input",render);$("statusFilter").addEventListener("change",render);
-$("saveSettings").onclick=()=>{state.apiUrl=$("apiUrl").value.trim();$("settingsMessage").textContent="URL disimpan untuk browser ini.";refresh();};
+$("saveSettings").onclick=()=>{state.apiUrl=$("apiUrl").value.trim();localStorage.setItem("kksh_api_url",state.apiUrl);$("settingsMessage").textContent="URL disimpan di browser ini.";refresh();};
 $("testConnection").onclick=async()=>{try{const r=await api("getAll");$("settingsMessage").textContent="Koneksi berhasil. Data berhasil dibaca.";state.customers=r.customers||[];state.debts=r.debts||[];state.payments=r.payments||[];render();$("connectionText").textContent="Terhubung ke Google Sheets";$("connectionDot").parentElement.classList.add("connected");}catch(e){$("settingsMessage").textContent="Tes gagal: "+e.message;}};
 $("exportCsv").onclick=()=>{const rows=[["Tanggal","Pelanggan","Keterangan","Jumlah Hutang","Terbayar","Sisa","Status"],...state.debts.map(d=>[d.tanggal,state.customers.find(c=>c.id_pelanggan===d.id_pelanggan)?.nama||"",d.keterangan,d.jumlah_awal,paymentTotal(d.id_hutang),debtBalance(d),debtStatus(d)])];const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.download="laporan-kk-smart-hutang.csv";a.click();URL.revokeObjectURL(a.href);};
-state.apiUrl="";$("apiUrl").value="";render();
+$("apiUrl").value=state.apiUrl;render();
