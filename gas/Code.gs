@@ -45,6 +45,10 @@ function route_(body) {
     case "addCustomer": return addRow_("PELANGGAN",body.customer,"id_pelanggan");
     case "addDebt": return addDebt_(body.debt);
     case "addPayment": return addPayment_(body.payment);
+    case "updateCustomer": return updateRow_("PELANGGAN",body.customer,"id_pelanggan");
+    case "updateDebt": return updateDebt_(body.debt);
+    case "deleteCustomer": return deleteCustomer_(body.id_pelanggan);
+    case "deleteDebt": return deleteDebt_(body.id_hutang);
     default: throw new Error("Aksi tidak dikenal.");
   }
 }
@@ -109,6 +113,52 @@ function addPayment_(payment) {
     paySheet.appendRow(SHEETS.PEMBAYARAN.map(h=>payment[h]===undefined?"":payment[h]));
     return {id:payment.id_pembayaran,remaining:remaining-Number(payment.jumlah_bayar)};
   } finally {lock.releaseLock();}
+}
+
+function updateRow_(sheetName,obj,idKey) {
+  if(!obj||!obj[idKey])throw new Error("Data tidak lengkap.");
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try {
+    const sh=db_().getSheetByName(sheetName),row=findRowNumber_(sh,idKey,obj[idKey]);
+    if(!row)throw new Error("Data tidak ditemukan.");
+    sh.getRange(row,1,1,SHEETS[sheetName].length).setValues([SHEETS[sheetName].map(h=>obj[h]===undefined?"":obj[h])]);
+    return {id:obj[idKey]};
+  } finally {lock.releaseLock();}
+}
+function updateDebt_(debt) {
+  if(!debt||!debt.id_hutang||!debt.id_pelanggan||!(Number(debt.jumlah_awal)>0))throw new Error("Data hutang tidak valid.");
+  const ss=db_(),paidSheet=ss.getSheetByName("PEMBAYARAN");
+  if(!findById_(ss.getSheetByName("PELANGGAN"),"id_pelanggan",debt.id_pelanggan))throw new Error("Pelanggan tidak ditemukan.");
+  const paid=readSheet_(paidSheet).filter(p=>String(p.id_hutang)===String(debt.id_hutang)).reduce((a,p)=>a+Number(p.jumlah_bayar||0),0);
+  if(Number(debt.jumlah_awal)<paid)throw new Error("Jumlah hutang tidak boleh lebih kecil dari total pembayaran.");
+  return updateRow_("HUTANG",debt,"id_hutang");
+}
+function deleteCustomer_(customerId) {
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try {
+    const ss=db_(),debts=readSheet_(ss.getSheetByName("HUTANG"));
+    if(debts.some(d=>String(d.id_pelanggan)===String(customerId)))throw new Error("Pelanggan masih memiliki riwayat hutang. Hapus atau selesaikan transaksi terlebih dahulu.");
+    const sh=ss.getSheetByName("PELANGGAN"),row=findRowNumber_(sh,"id_pelanggan",customerId);
+    if(!row)throw new Error("Pelanggan tidak ditemukan.");
+    sh.deleteRow(row);return {id:customerId};
+  } finally {lock.releaseLock();}
+}
+function deleteDebt_(debtId) {
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try {
+    const ss=db_(),payments=readSheet_(ss.getSheetByName("PEMBAYARAN"));
+    if(payments.some(p=>String(p.id_hutang)===String(debtId)))throw new Error("Hutang sudah memiliki pembayaran. Data tidak boleh dihapus agar riwayat pembayaran tetap utuh.");
+    const sh=ss.getSheetByName("HUTANG"),row=findRowNumber_(sh,"id_hutang",debtId);
+    if(!row)throw new Error("Hutang tidak ditemukan.");
+    sh.deleteRow(row);return {id:debtId};
+  } finally {lock.releaseLock();}
+}
+function findRowNumber_(sh,key,value) {
+  if(!sh||sh.getLastRow()<2)return 0;
+  const data=sh.getDataRange().getValues(),headers=data[0].map(String),col=headers.indexOf(key);
+  if(col<0)throw new Error("Kolom "+key+" tidak ditemukan.");
+  for(let i=1;i<data.length;i++)if(String(data[i][col])===String(value))return i+1;
+  return 0;
 }
 function findById_(sh,key,value) {
   if(!sh||sh.getLastRow()<2)return null;
