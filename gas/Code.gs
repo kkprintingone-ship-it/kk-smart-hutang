@@ -7,7 +7,8 @@ const SHEETS = {
   PELANGGAN: ["id_pelanggan","nama","telepon","alamat","tanggal_dibuat"],
   HUTANG: ["id_hutang","tanggal","id_pelanggan","keterangan","jumlah_awal","jatuh_tempo","status"],
   PEMBAYARAN: ["id_pembayaran","tanggal","id_hutang","jumlah_bayar","catatan"],
-  PENGATURAN: ["kunci","nilai"],\n  TITIP_UANG: ["id_saldo","id_pelanggan","tanggal_dibuat","status"],\n  MUTASI_SALDO: ["id_transaksi","tanggal","id_pelanggan","jenis","jumlah","keterangan"]
+  PENGATURAN: ["kunci","nilai"],
+  TITIP_UANG: ["id_saldo","id_pelanggan","tanggal_dibuat","status"],\n  MUTASI_SALDO: ["id_transaksi","tanggal","id_pelanggan","jenis","jumlah","keterangan"]
 };
 
 function doGet(e) {
