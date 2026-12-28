@@ -73,6 +73,18 @@ function debtStatus(d){
 }
 function pill(status){return '<span class="status '+status.toLowerCase().replaceAll(" ","-")+'">'+esc(status)+'</span>';}
 
+function showDebtDetail(debtId){
+ const debt=state.debts.find(d=>String(d.id_hutang)===String(debtId));
+ if(!debt)return;
+ const customer=state.customers.find(c=>String(c.id_pelanggan)===String(debt.id_pelanggan));
+ const payments=state.payments.filter(p=>String(p.id_hutang)===String(debtId)).slice().reverse();
+ $("debtDetailTitle").textContent="Detail Hutang — "+(customer?.nama||"Pelanggan");
+ $("debtDetailInfo").innerHTML=[
+  ["Pelanggan",customer?.nama||"-"],["Telepon",customer?.telepon||"-"],["Tanggal hutang",walletDate(debt.tanggal)],["Keterangan",debt.keterangan||"-"],["Jatuh tempo",debt.jatuh_tempo?walletDate(debt.jatuh_tempo):"-"],["Total hutang",rupiah(debt.jumlah_awal)],["Total dibayar",rupiah(paymentTotal(debtId))],["Sisa hutang",rupiah(debtBalance(debt))],["Status",debtStatus(debt)]
+ ].map(([k,v])=>'<div class="wallet-detail-meta"><span>'+esc(k)+'</span><b>'+ (k==="Status"?pill(v):esc(v))+'</b></div>').join("");
+ $("debtDetailRows").innerHTML=payments.map(p=>'<tr><td>'+esc(walletDate(p.tanggal))+'</td><td>'+rupiah(p.jumlah_bayar)+'</td><td>'+esc(p.catatan||"-")+'</td></tr>').join("")||'<tr><td colspan="3" class="empty">Belum ada pembayaran.</td></tr>';
+ $("debtDetailDialog").showModal();
+}
 function walletBalance(customerId){
  return state.walletTransactions.filter(t=>String(t.id_pelanggan)===String(customerId)).reduce((sum,t)=>sum+(t.jenis==="SETOR"?1:-1)*Number(t.jumlah||0),0);
 }
@@ -109,7 +121,7 @@ function render(){
   const customerQuery=($("customerSearch")?.value||"").toLowerCase();
   $("customerRows").innerHTML=state.customers.filter(c=>(c.nama+" "+c.telepon).toLowerCase().includes(customerQuery)).map(c=>'<tr><td>'+esc(c.nama)+'</td><td>'+esc(c.telepon)+'</td><td>'+esc(c.alamat)+'</td><td>'+esc(c.tanggal_dibuat)+'</td><td><button class="btn light row-action" data-edit-customer="'+esc(c.id_pelanggan)+'">Edit</button> <button class="btn danger row-action" data-delete-customer="'+esc(c.id_pelanggan)+'">Hapus</button></td></tr>').join("")||'<tr><td colspan="5" class="empty">Belum ada data pelanggan.</td></tr>';
   const q=($("debtSearch")?.value||"").toLowerCase(),filter=$("statusFilter")?.value||"";
-  $("debtRows").innerHTML=state.debts.filter(d=>{const c=state.customers.find(x=>x.id_pelanggan===d.id_pelanggan);return ((c?.nama||"")+" "+(d.keterangan||"")).toLowerCase().includes(q)&&(!filter||debtStatus(d)===filter);}).map(d=>{const c=state.customers.find(x=>x.id_pelanggan===d.id_pelanggan);return '<tr><td>'+esc(d.tanggal)+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+esc(d.keterangan)+'</td><td>'+rupiah(d.jumlah_awal)+'</td><td>'+rupiah(paymentTotal(d.id_hutang))+'</td><td>'+rupiah(debtBalance(d))+'</td><td>'+pill(debtStatus(d))+'</td><td><button class="btn light row-action" data-edit-debt="'+esc(d.id_hutang)+'">Edit</button> <button class="btn danger row-action" data-delete-debt="'+esc(d.id_hutang)+'">Hapus</button></td></tr>';}).join("")||'<tr><td colspan="8" class="empty">Belum ada data hutang.</td></tr>';
+  $("debtRows").innerHTML=state.debts.filter(d=>{const c=state.customers.find(x=>x.id_pelanggan===d.id_pelanggan);return ((c?.nama||"")+" "+(d.keterangan||"")).toLowerCase().includes(q)&&(!filter||debtStatus(d)===filter);}).map(d=>{const c=state.customers.find(x=>x.id_pelanggan===d.id_pelanggan);return '<tr><td>'+esc(d.tanggal)+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+esc(d.keterangan)+'</td><td>'+rupiah(d.jumlah_awal)+'</td><td>'+rupiah(paymentTotal(d.id_hutang))+'</td><td>'+rupiah(debtBalance(d))+'</td><td>'+pill(debtStatus(d))+'</td><td><button class="btn light row-action" data-detail-debt="'+esc(d.id_hutang)+'">Detail</button> <button class="btn light row-action" data-edit-debt="'+esc(d.id_hutang)+'">Edit</button> <button class="btn danger row-action" data-delete-debt="'+esc(d.id_hutang)+'">Hapus</button></td></tr>';}).join("")||'<tr><td colspan="8" class="empty">Belum ada data hutang.</td></tr>';
   $("paymentRows").innerHTML=state.payments.slice().reverse().map(p=>{const d=state.debts.find(x=>x.id_hutang===p.id_hutang),c=state.customers.find(x=>x.id_pelanggan===d?.id_pelanggan);return '<tr><td>'+esc(p.tanggal)+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+esc(p.id_hutang)+'</td><td>'+rupiah(p.jumlah_bayar)+'</td><td>'+esc(p.catatan)+'</td><td><button class="btn light row-action" data-edit-payment="'+esc(p.id_pembayaran)+'">Edit</button> <button class="btn danger row-action" data-delete-payment="'+esc(p.id_pembayaran)+'">Hapus</button></td></tr>';}).join("")||'<tr><td colspan="6" class="empty">Belum ada pembayaran.</td></tr>';
   renderWallet();
   $("reportDebtCount").textContent=state.debts.length;$("reportPaidCount").textContent=state.debts.filter(d=>debtStatus(d)==="LUNAS").length;$("reportOpenCount").textContent=state.debts.filter(d=>debtStatus(d)!=="LUNAS").length;
@@ -137,7 +149,7 @@ async function deleteDebt(debtId){
  catch(err){alert(err.message);}
 }
 $("customerRows").addEventListener("click",e=>{const edit=e.target.closest("[data-edit-customer]"),del=e.target.closest("[data-delete-customer]");if(edit)editCustomer(edit.dataset.editCustomer);if(del)deleteCustomer(del.dataset.deleteCustomer);});
-$("debtRows").addEventListener("click",e=>{const edit=e.target.closest("[data-edit-debt]"),del=e.target.closest("[data-delete-debt]");if(edit)editDebt(edit.dataset.editDebt);if(del)deleteDebt(del.dataset.deleteDebt);});
+$("debtRows").addEventListener("click",e=>{const detail=e.target.closest("[data-detail-debt]"),edit=e.target.closest("[data-edit-debt]"),del=e.target.closest("[data-delete-debt]");if(detail)showDebtDetail(detail.dataset.detailDebt);if(edit)editDebt(edit.dataset.editDebt);if(del)deleteDebt(del.dataset.deleteDebt);});
 
 $("addDebt").onclick=()=>{
  if(!state.customers.length){alert("Tambahkan pelanggan terlebih dahulu.");navigate("customers");return;}
@@ -213,3 +225,4 @@ $("apiUrl").value=state.apiUrl;render();refresh();
 $("walletAccounts").addEventListener("click",e=>{const b=e.target.closest("[data-wallet-detail]");if(b)showWalletDetail(b.dataset.walletDetail);});
 $("closeWalletDetail").onclick=()=>$("walletDetailDialog").close();
 $("closeWalletDetailBottom").onclick=()=>$("walletDetailDialog").close();
+\n$("closeDebtDetail").onclick=()=>$("debtDetailDialog").close();\n$("closeDebtDetailBottom").onclick=()=>$("debtDetailDialog").close();\n
