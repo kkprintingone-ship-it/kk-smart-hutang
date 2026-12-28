@@ -1,3 +1,4 @@
+<script>
 /* KK SMART HUTANG - frontend starter */
 const $ = (id) => document.getElementById(id);
 const state = { customers: [], debts: [], payments: [], view: "dashboard" };
@@ -86,3 +87,5 @@ $("saveSettings").onclick=()=>{ $("settingsMessage").textContent="Tidak perlu me
 $("testConnection").onclick=async()=>{try{await refresh();$("settingsMessage").textContent="Tes koneksi selesai."; }catch(e){$("settingsMessage").textContent="Tes gagal: "+e.message;}};
 $("exportCsv").onclick=()=>{const rows=[["Tanggal","Pelanggan","Keterangan","Jumlah Hutang","Terbayar","Sisa","Status"],...state.debts.map(d=>[d.tanggal,state.customers.find(c=>c.id_pelanggan===d.id_pelanggan)?.nama||"",d.keterangan,d.jumlah_awal,paymentTotal(d.id_hutang),debtBalance(d),debtStatus(d)])];const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.download="laporan-kk-smart-hutang.csv";a.click();URL.revokeObjectURL(a.href);};
 render(); refresh();
+
+</script>
