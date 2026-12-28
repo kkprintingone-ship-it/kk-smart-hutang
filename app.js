@@ -157,7 +157,7 @@ $("paymentRows").addEventListener("click",e=>{const edit=e.target.closest("[data
 $("walletSearch").addEventListener("input",renderWallet); 
 $("depositMoney").onclick=()=>walletTransaction("SETOR"); 
 $("withdrawMoney").onclick=()=>walletTransaction("TARIK");
-function printWalletReceipt(transaction, customer, balance){
+function printWalletReceipt(transaction, customer, balance, w){
  const dateValue=String(transaction.tanggal||"");
  const date=dateValue.includes("T")?new Date(dateValue):new Date(dateValue+"T00:00:00");
  const dateText=Number.isNaN(date.getTime())?dateValue:new Intl.DateTimeFormat("id-ID",{dateStyle:"long",timeStyle:dateValue.includes("T")?"short":undefined}).format(date);
@@ -171,7 +171,6 @@ function printWalletReceipt(transaction, customer, balance){
  </style></head><body><div class="brand"><h2>KK PRINTING &amp; STATIONERY</h2><p>BUKTI TRANSAKSI TITIP UANG</p></div><h3>${title}</h3>
  <div class="line"><span>No. Transaksi</span><b>${esc(transaction.id_transaksi)}</b></div><div class="line"><span>Tanggal</span><b>${esc(dateText)}</b></div><div class="line"><span>Nama pelanggan</span><b>${esc(customer?.nama||"-")}</b></div><div class="line"><span>Jenis transaksi</span><b>${esc(transaction.jenis)}</b></div>
  <div class="amount">${sign} ${rupiah(transaction.jumlah)}</div><div class="line"><span>Keterangan</span><b>${esc(transaction.keterangan||"-")}</b></div><div class="balance">Saldo titipan sekarang<br><b>${rupiah(balance)}</b></div><div class="thanks">Terima kasih telah mempercayakan KK PRINTING &amp; STATIONERY.</div><script>window.onload=()=>window.print();<\/script></body></html>`;
- const w=window.open("","_blank","width=480,height=700");
  if(!w){alert("Transaksi tersimpan, tetapi jendela cetak diblokir. Izinkan pop-up untuk mencetak nota.");return;}
  w.document.open();w.document.write(html);w.document.close();
 }
@@ -188,7 +187,7 @@ async function walletTransaction(kind){
    const customer=state.customers.find(c=>c.id_pelanggan===d.id_pelanggan);
    const newBalance=current+(kind==="SETOR"?d.jumlah:-d.jumlah);
    await refresh();
-   if(printWindow){printWindow.close();printWalletReceipt(transaction,customer,newBalance);}
+   if(printWindow)printWalletReceipt(transaction,customer,newBalance,printWindow);
    else alert("Transaksi berhasil disimpan. Izinkan pop-up browser untuk mencetak nota.");
   }catch(err){if(printWindow)printWindow.close();throw err;}
  });
