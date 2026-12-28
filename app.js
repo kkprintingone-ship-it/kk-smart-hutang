@@ -26,7 +26,11 @@ function openForm(title, fields, onSave){
     if(e.submitter?.value==="cancel")return;
     e.preventDefault();
     const data=Object.fromEntries(new FormData($("dataForm")).entries());
-    try{await onSave(data);$("formDialog").close();}catch(err){$("formError").textContent=err.message||"Tidak dapat menyimpan data.";}
+    const submit=e.submitter;
+    if(submit){submit.disabled=true;submit.textContent="Menyimpan...";}
+    try{await onSave(data);$("formDialog").close();}
+    catch(err){$("formError").textContent=err.message||"Tidak dapat menyimpan data.";}
+    finally{if(submit){submit.disabled=false;submit.textContent="Simpan";}}
   };
 }
 
