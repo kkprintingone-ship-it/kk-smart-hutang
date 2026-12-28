@@ -7,7 +7,7 @@ const SHEETS = {
   PELANGGAN: ["id_pelanggan","nama","telepon","alamat","tanggal_dibuat"],
   HUTANG: ["id_hutang","tanggal","id_pelanggan","keterangan","jumlah_awal","jatuh_tempo","status"],
   PEMBAYARAN: ["id_pembayaran","tanggal","id_hutang","jumlah_bayar","catatan"],
-  PENGATURAN: ["kunci","nilai"]
+  PENGATURAN: ["kunci","nilai"],\n  TITIP_UANG: ["id_saldo","id_pelanggan","tanggal_dibuat","status"],\n  MUTASI_SALDO: ["id_transaksi","tanggal","id_pelanggan","jenis","jumlah","keterangan"]
 };
 
 function doGet(e) {
@@ -41,7 +41,7 @@ function doPost(e) {
 }
 function route_(body) {
   switch(body.action) {
-    case "getAll": return getAll_();
+    case "getAll": return getAll_();\n    case "addWalletTransaction": return addWalletTransaction_(body.transaction);
     case "addCustomer": return addRow_("PELANGGAN",body.customer,"id_pelanggan");
     case "addDebt": return addDebt_(body.debt);
     case "addPayment": return addPayment_(body.payment);
@@ -72,7 +72,7 @@ function setupDatabase() {
 }
 function getAll_() {
   const ss=db_();
-  return {customers:readSheet_(ss.getSheetByName("PELANGGAN")),debts:readSheet_(ss.getSheetByName("HUTANG")),payments:readSheet_(ss.getSheetByName("PEMBAYARAN"))};
+  return {customers:readSheet_(ss.getSheetByName("PELANGGAN")),debts:readSheet_(ss.getSheetByName("HUTANG")),payments:readSheet_(ss.getSheetByName("PEMBAYARAN")),walletAccounts:readSheet_(ss.getSheetByName("TITIP_UANG")),walletTransactions:readSheet_(ss.getSheetByName("MUTASI_SALDO"))};
 }
 function readSheet_(sh) {
   if(!sh)throw new Error("Sheet belum dibuat. Jalankan setupDatabase terlebih dahulu.");
@@ -117,7 +117,25 @@ function addPayment_(payment) {
   } finally {lock.releaseLock();}
 }
 
-function updatePayment_(payment) {
+
+function addWalletTransaction_(transaction) {
+  if(!transaction||!transaction.id_transaksi||!transaction.id_pelanggan||!["SETOR","TARIK"].includes(transaction.jenis)||!(Number(transaction.jumlah)>0)) throw new Error("Data transaksi titipan tidak valid.");
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try {
+    const ss=db_(),customers=ss.getSheetByName("PELANGGAN"),accounts=ss.getSheetByName("TITIP_UANG"),ledger=ss.getSheetByName("MUTASI_SALDO");
+    if(!findById_(customers,"id_pelanggan",transaction.id_pelanggan)) throw new Error("Pelanggan tidak ditemukan.");
+    if(findById_(ledger,"id_transaksi",transaction.id_transaksi)) throw new Error("ID transaksi titipan duplikat.");
+    const rows=readSheet_(ledger).filter(t=>String(t.id_pelanggan)===String(transaction.id_pelanggan));
+    const balance=rows.reduce((sum,t)=>sum+(t.jenis==="SETOR"?1:-1)*Number(t.jumlah||0),0);
+    if(transaction.jenis==="TARIK"&&Number(transaction.jumlah)>balance) throw new Error("Penarikan melebihi saldo titipan yang tersedia.");
+    if(!findById_(accounts,"id_pelanggan",transaction.id_pelanggan)) {
+      accounts.appendRow([ "SAL-"+String(transaction.id_pelanggan), transaction.id_pelanggan, transaction.tanggal, "AKTIF" ]);
+    }
+    ledger.appendRow(SHEETS.MUTASI_SALDO.map(h=>transaction[h]===undefined?"":transaction[h]));
+    return {id:transaction.id_transaksi,balance:balance+(transaction.jenis==="SETOR"?1:-1)*Number(transaction.jumlah)};
+  } finally {lock.releaseLock();}
+}
+\nfunction updatePayment_(payment) {
   if(!payment||!payment.id_pembayaran||!payment.id_hutang||!(Number(payment.jumlah_bayar)>0))throw new Error("Data pembayaran tidak valid.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try {
