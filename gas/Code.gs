@@ -45,6 +45,8 @@ function route_(body) {
     case "addCustomer": return addRow_("PELANGGAN",body.customer,"id_pelanggan");
     case "addDebt": return addDebt_(body.debt);
     case "addPayment": return addPayment_(body.payment);
+    case "updatePayment": return updatePayment_(body.payment);
+    case "deletePayment": return deletePayment_(body.id_pembayaran);
     case "updateCustomer": return updateRow_("PELANGGAN",body.customer,"id_pelanggan");
     case "updateDebt": return updateDebt_(body.debt);
     case "deleteCustomer": return deleteCustomer_(body.id_pelanggan);
@@ -112,6 +114,30 @@ function addPayment_(payment) {
     if(Number(payment.jumlah_bayar)>remaining)throw new Error("Pembayaran melebihi sisa hutang.");
     paySheet.appendRow(SHEETS.PEMBAYARAN.map(h=>payment[h]===undefined?"":payment[h]));
     return {id:payment.id_pembayaran,remaining:remaining-Number(payment.jumlah_bayar)};
+  } finally {lock.releaseLock();}
+}
+
+function updatePayment_(payment) {
+  if(!payment||!payment.id_pembayaran||!payment.id_hutang||!(Number(payment.jumlah_bayar)>0))throw new Error("Data pembayaran tidak valid.");
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try {
+    const ss=db_(),debt=findById_(ss.getSheetByName("HUTANG"),"id_hutang",payment.id_hutang);
+    if(!debt)throw new Error("Hutang tidak ditemukan.");
+    const sh=ss.getSheetByName("PEMBAYARAN"),row=findRowNumber_(sh,"id_pembayaran",payment.id_pembayaran);
+    if(!row)throw new Error("Pembayaran tidak ditemukan.");
+    const others=readSheet_(sh).filter(p=>String(p.id_hutang)===String(payment.id_hutang)&&String(p.id_pembayaran)!==String(payment.id_pembayaran)).reduce((a,p)=>a+Number(p.jumlah_bayar||0),0);
+    const remaining=Number(debt.jumlah_awal)-others;
+    if(Number(payment.jumlah_bayar)>remaining)throw new Error("Pembayaran melebihi sisa hutang.");
+    sh.getRange(row,1,1,SHEETS.PEMBAYARAN.length).setValues([SHEETS.PEMBAYARAN.map(h=>payment[h]===undefined?"":payment[h])]);
+    return {id:payment.id_pembayaran,remaining:remaining-Number(payment.jumlah_bayar)};
+  } finally {lock.releaseLock();}
+}
+function deletePayment_(paymentId) {
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try {
+    const sh=db_().getSheetByName("PEMBAYARAN"),row=findRowNumber_(sh,"id_pembayaran",paymentId);
+    if(!row)throw new Error("Pembayaran tidak ditemukan.");
+    sh.deleteRow(row);return {id:paymentId};
   } finally {lock.releaseLock();}
 }
 
