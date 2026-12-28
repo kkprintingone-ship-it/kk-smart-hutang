@@ -68,7 +68,7 @@
         <div class="section-head"><div><h2>Titip uang pelanggan</h2><p>Catat setoran dan penarikan uang titipan pelanggan.</p></div><div class="actions"><button class="btn primary" id="depositMoney">+ Setor Uang</button><button class="btn light" id="withdrawMoney">− Ambil Uang</button></div></div>
         <div class="stats compact"><article class="stat"><span>Total Saldo Titipan</span><strong id="walletTotal">Rp0</strong><small>Total kewajiban titipan pelanggan</small></article><article class="stat"><span>Pelanggan Titipan</span><strong id="walletCustomerCount">0</strong><small>Pelanggan dengan akun titipan</small></article><article class="stat"><span>Transaksi Titipan</span><strong id="walletTransactionCount">0</strong><small>Setoran dan penarikan</small></article></div>
         <div class="panel"><div class="toolbar"><input id="walletSearch" placeholder="Cari nama pelanggan..."></div><div class="table-wrap"><table><thead><tr><th>Pelanggan</th><th>Telepon</th><th>Saldo Titipan</th></tr></thead><tbody id="walletAccounts"><tr><td colspan="3" class="empty">Belum ada saldo titipan.</td></tr></tbody></table></div></div>
-        <div class="panel"><div class="panel-head"><div><h3>Riwayat mutasi titipan</h3><p>Semua transaksi setor dan penarikan.</p></div></div><div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Pelanggan</th><th>Jenis</th><th>Jumlah</th><th>Keterangan</th></tr></thead><tbody id="walletTransactions"><tr><td colspan="5" class="empty">Belum ada transaksi.</td></tr></tbody></table></div></div>
+        <div class="panel"><div class="panel-head"><div><h3>Riwayat mutasi titipan</h3><p>Semua transaksi setor dan penarikan.</p></div></div><div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Pelanggan</th><th>Jenis</th><th>Jumlah</th><th>Keterangan</th><th>Aksi</th></tr></thead><tbody id="walletTransactions"><tr><td colspan="5" class="empty">Belum ada transaksi.</td></tr></tbody></table></div></div>
       </section>
 
       <section id="reportsView" class="view hidden">
@@ -113,7 +113,7 @@
   <dialog id="walletDetailDialog">
     <div class="dialog-head"><h3 id="walletDetailTitle">Detail Titipan</h3><button class="icon-button" id="closeWalletDetail" aria-label="Tutup">×</button></div>
     <div id="walletDetailInfo" class="wallet-detail-info"></div>
-    <div class="table-wrap wallet-detail-table"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Jumlah</th><th>Keterangan</th></tr></thead><tbody id="walletDetailRows"></tbody></table></div>
+    <div class="table-wrap wallet-detail-table"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Jumlah</th><th>Keterangan</th><th>Aksi</th></tr></thead><tbody id="walletDetailRows"></tbody></table></div>
     <div class="dialog-actions"><button class="btn light" id="closeWalletDetailBottom">Tutup</button></div>
   </dialog>
   <dialog id="formDialog">
