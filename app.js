@@ -157,10 +157,41 @@ $("paymentRows").addEventListener("click",e=>{const edit=e.target.closest("[data
 $("walletSearch").addEventListener("input",renderWallet); 
 $("depositMoney").onclick=()=>walletTransaction("SETOR"); 
 $("withdrawMoney").onclick=()=>walletTransaction("TARIK");
+function printWalletReceipt(transaction, customer, balance){
+ const dateValue=String(transaction.tanggal||"");
+ const date=dateValue.includes("T")?new Date(dateValue):new Date(dateValue+"T00:00:00");
+ const dateText=Number.isNaN(date.getTime())?dateValue:new Intl.DateTimeFormat("id-ID",{dateStyle:"long",timeStyle:dateValue.includes("T")?"short":undefined}).format(date);
+ const title=transaction.jenis==="SETOR"?"BUKTI SETOR UANG TITIPAN":"BUKTI PENARIKAN UANG TITIPAN";
+ const sign=transaction.jenis==="SETOR"?"+":"−";
+ const html=`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${title}</title><style>
+ body{font-family:Arial,sans-serif;color:#172338;margin:28px auto;max-width:420px;padding:0 18px}
+ .brand{text-align:center;border-bottom:2px dashed #9aa4b2;padding-bottom:14px}.brand h2{margin:0;font-size:20px}.brand p{margin:5px 0;font-size:11px;color:#667085}
+ h3{text-align:center;font-size:15px;margin:20px 0}.line{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px dashed #d5dae2;font-size:12px}.line span:first-child{color:#667085}.amount{text-align:center;font-size:24px;font-weight:800;margin:22px 0 8px}.balance{text-align:center;font-size:13px;margin:12px 0}.thanks{text-align:center;border-top:2px dashed #9aa4b2;margin-top:20px;padding-top:14px;font-size:11px;color:#667085}
+ @media print{body{margin:0 auto;padding:8px;max-width:none}@page{size:80mm auto;margin:5mm}}
+ </style></head><body><div class="brand"><h2>KK PRINTING &amp; STATIONERY</h2><p>BUKTI TRANSAKSI TITIP UANG</p></div><h3>${title}</h3>
+ <div class="line"><span>No. Transaksi</span><b>${esc(transaction.id_transaksi)}</b></div><div class="line"><span>Tanggal</span><b>${esc(dateText)}</b></div><div class="line"><span>Nama pelanggan</span><b>${esc(customer?.nama||"-")}</b></div><div class="line"><span>Jenis transaksi</span><b>${esc(transaction.jenis)}</b></div>
+ <div class="amount">${sign} ${rupiah(transaction.jumlah)}</div><div class="line"><span>Keterangan</span><b>${esc(transaction.keterangan||"-")}</b></div><div class="balance">Saldo titipan sekarang<br><b>${rupiah(balance)}</b></div><div class="thanks">Terima kasih telah mempercayakan KK PRINTING &amp; STATIONERY.</div><script>window.onload=()=>window.print();<\/script></body></html>`;
+ const w=window.open("","_blank","width=480,height=700");
+ if(!w){alert("Transaksi tersimpan, tetapi jendela cetak diblokir. Izinkan pop-up untuk mencetak nota.");return;}
+ w.document.open();w.document.write(html);w.document.close();
+}
 async function walletTransaction(kind){
  if(!state.customers.length){alert("Tambahkan pelanggan terlebih dahulu.");navigate("customers");return;}
  const fields=[{name:"id_pelanggan",label:"Pelanggan",options:state.customers.map(c=>({value:c.id_pelanggan,label:c.nama}))},{name:"tanggal",label:"Tanggal",type:"date",value:today()},{name:"jumlah",label:"Jumlah uang (Rp)",type:"number",min:1},{name:"keterangan",label:"Keterangan",required:false}];
- openForm(kind==="SETOR"?"Setor Titip Uang":"Ambil Titip Uang",fields,async d=>{d.jumlah=Number(d.jumlah);const current=walletBalance(d.id_pelanggan);if(kind==="TARIK"&&d.jumlah>current)throw new Error("Penarikan melebihi saldo titipan ("+rupiah(current)+").");const transaction={id_transaksi:id("TPU"),id_pelanggan:d.id_pelanggan,tanggal:d.tanggal,jenis:kind,jumlah:d.jumlah,keterangan:d.keterangan||""};await api("addWalletTransaction",{transaction});await refresh();});
+ openForm(kind==="SETOR"?"Setor Titip Uang":"Ambil Titip Uang",fields,async d=>{
+  d.jumlah=Number(d.jumlah);const current=walletBalance(d.id_pelanggan);
+  if(kind==="TARIK"&&d.jumlah>current)throw new Error("Penarikan melebihi saldo titipan ("+rupiah(current)+").");
+  const transaction={id_transaksi:id("TPU"),id_pelanggan:d.id_pelanggan,tanggal:d.tanggal,jenis:kind,jumlah:d.jumlah,keterangan:d.keterangan||""};
+  const printWindow=window.open("about:blank","_blank","width=480,height=700");
+  try{
+   await api("addWalletTransaction",{transaction});
+   const customer=state.customers.find(c=>c.id_pelanggan===d.id_pelanggan);
+   const newBalance=current+(kind==="SETOR"?d.jumlah:-d.jumlah);
+   await refresh();
+   if(printWindow){printWindow.close();printWalletReceipt(transaction,customer,newBalance);}
+   else alert("Transaksi berhasil disimpan. Izinkan pop-up browser untuk mencetak nota.");
+  }catch(err){if(printWindow)printWindow.close();throw err;}
+ });
 } 
 $("customerSearch").addEventListener("input",render);$("debtSearch").addEventListener("input",render);$("statusFilter").addEventListener("change",render);
 $("saveSettings").onclick=()=>{state.apiUrl=$("apiUrl").value.trim();localStorage.setItem("kksh_api_url",state.apiUrl);$("settingsMessage").textContent="URL disimpan di browser ini.";refresh();};
