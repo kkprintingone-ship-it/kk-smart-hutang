@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#14233b">
+  <title>KK SMART HUTANG</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">KK</div>
+        <div><strong>KK SMART HUTANG</strong><small>KK PRINTING & STATIONERY</small></div>
+      </div>
+      <nav class="nav">
+        <button class="nav-link active" data-view="dashboard">▦ <span>Dashboard</span></button>
+        <button class="nav-link" data-view="customers">♙ <span>Pelanggan</span></button>
+        <button class="nav-link" data-view="debts">▤ <span>Data Hutang</span></button>
+        <button class="nav-link" data-view="payments">↗ <span>Pembayaran</span></button>
+        <button class="nav-link" data-view="reports">▥ <span>Laporan</span></button>
+        <button class="nav-link" data-view="settings">⚙ <span>Pengaturan</span></button>
+      </nav>
+      <div class="sidebar-foot">Sistem pencatatan piutang<br><b>Versi 0.1.0</b></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="menu-button" id="menuButton" aria-label="Buka menu">☰</button>
+        <div><span class="eyebrow">KK PRINTING & STATIONERY</span><h1 id="pageTitle">Dashboard</h1></div>
+        <div class="connection"><i id="connectionDot"></i><span id="connectionText">Belum terhubung</span></div>
+      </header>
+
+      <section id="dashboardView" class="view">
+        <div class="welcome"><div><h2>Ringkasan piutang</h2><p>Pantau hutang pelanggan dan pembayaran dalam satu tempat.</p></div><button class="btn primary" data-go="debts">+ Catat Hutang</button></div>
+        <div class="stats">
+          <article class="stat"><span>Total Piutang Aktif</span><strong id="totalOutstanding">Rp0</strong><small>Saldo yang belum lunas</small></article>
+          <article class="stat"><span>Total Hutang</span><strong id="totalDebt">Rp0</strong><small>Nilai hutang tercatat</small></article>
+          <article class="stat"><span>Total Pembayaran</span><strong id="totalPaid">Rp0</strong><small>Pembayaran yang diterima</small></article>
+          <article class="stat"><span>Pelanggan</span><strong id="customerCount">0</strong><small>Pelanggan terdaftar</small></article>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h3>Hutang terbaru</h3><p>Daftar transaksi terakhir</p></div><button class="btn light" data-go="debts">Lihat semua</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Pelanggan</th><th>Keterangan</th><th>Total</th><th>Sisa</th><th>Status</th></tr></thead><tbody id="recentDebts"><tr><td colspan="6" class="empty">Hubungkan Google Sheets untuk memuat data.</td></tr></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="customersView" class="view hidden">
+        <div class="section-head"><div><h2>Data pelanggan</h2><p>Kelola identitas pelanggan KK PRINTING.</p></div><button class="btn primary" id="addCustomer">+ Tambah Pelanggan</button></div>
+        <div class="panel"><div class="toolbar"><input id="customerSearch" placeholder="Cari nama / nomor telepon..."></div>
+        <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Telepon</th><th>Alamat</th><th>Tanggal Daftar</th></tr></thead><tbody id="customerRows"><tr><td colspan="4" class="empty">Belum ada data pelanggan.</td></tr></tbody></table></div></div>
+      </section>
+
+      <section id="debtsView" class="view hidden">
+        <div class="section-head"><div><h2>Data hutang</h2><p>Catat dan pantau transaksi piutang pelanggan.</p></div><button class="btn primary" id="addDebt">+ Catat Hutang</button></div>
+        <div class="panel"><div class="toolbar"><input id="debtSearch" placeholder="Cari pelanggan / keterangan..."><select id="statusFilter"><option value="">Semua status</option><option>BELUM BAYAR</option><option>CICILAN</option><option>LUNAS</option><option>JATUH TEMPO</option></select></div>
+        <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Pelanggan</th><th>Keterangan</th><th>Jumlah</th><th>Terbayar</th><th>Sisa</th><th>Status</th></tr></thead><tbody id="debtRows"><tr><td colspan="7" class="empty">Belum ada data hutang.</td></tr></tbody></table></div></div>
+      </section>
+
+      <section id="paymentsView" class="view hidden">
+        <div class="section-head"><div><h2>Pembayaran</h2><p>Catat pembayaran penuh maupun cicilan.</p></div><button class="btn primary" id="addPayment">+ Catat Pembayaran</button></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Pelanggan</th><th>ID Hutang</th><th>Jumlah Bayar</th><th>Catatan</th></tr></thead><tbody id="paymentRows"><tr><td colspan="5" class="empty">Belum ada pembayaran.</td></tr></tbody></table></div></div>
+      </section>
+
+      <section id="reportsView" class="view hidden">
+        <div class="section-head"><div><h2>Laporan</h2><p>Ringkasan transaksi berdasarkan data tersimpan.</p></div><button class="btn light" id="exportCsv">Ekspor CSV</button></div>
+        <div class="stats compact"><article class="stat"><span>Jumlah Transaksi</span><strong id="reportDebtCount">0</strong></article><article class="stat"><span>Hutang Lunas</span><strong id="reportPaidCount">0</strong></article><article class="stat"><span>Belum Lunas</span><strong id="reportOpenCount">0</strong></article></div>
+      </section>
+
+      <section id="settingsView" class="view hidden">
+        <div class="section-head"><div><h2>Pengaturan koneksi</h2><p>Hubungkan aplikasi ke Google Apps Script Web App.</p></div></div>
+        <div class="panel settings-panel"><label>URL Web App Google Apps Script<input id="apiUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"></label><div class="actions"><button class="btn primary" id="saveSettings">Simpan Koneksi</button><button class="btn light" id="testConnection">Tes Koneksi</button></div><p class="hint">URL disimpan di penyimpanan browser perangkat ini. Jangan masukkan data rahasia ke repositori publik.</p><div id="settingsMessage" class="message"></div></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="formDialog">
+    <form method="dialog" id="dataForm">
+      <div class="dialog-head"><h3 id="dialogTitle">Form</h3><button class="icon-button" value="cancel" aria-label="Tutup">×</button></div>
+      <div id="dialogFields" class="form-fields"></div>
+      <div class="dialog-actions"><button class="btn light" value="cancel">Batal</button><button class="btn primary" id="submitForm" value="default">Simpan</button></div>
+      <p id="formError" class="error"></p>
+    </form>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>
