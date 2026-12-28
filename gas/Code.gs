@@ -45,6 +45,8 @@ function route_(body) {
   switch(body.action) {
     case "getAll": return getAll_();
     case "addWalletTransaction": return addWalletTransaction_(body.transaction);
+    case "updateWalletTransaction": return updateWalletTransaction_(body.transaction);
+    case "deleteWalletTransaction": return deleteWalletTransaction_(body.id_transaksi);
     case "addCustomer": return addRow_("PELANGGAN",body.customer,"id_pelanggan");
     case "addDebt": return addDebt_(body.debt);
     case "addPayment": return addPayment_(body.payment);
@@ -138,6 +140,24 @@ function addWalletTransaction_(transaction) {
     return {id:transaction.id_transaksi,balance:balance+(transaction.jenis==="SETOR"?1:-1)*Number(transaction.jumlah)};
   } finally {lock.releaseLock();}
 }
+
+function updateWalletTransaction_(t){
+ if(!t||!t.id_transaksi||!t.id_pelanggan||!["SETOR","TARIK"].includes(t.jenis)||!(Number(t.jumlah)>0))throw new Error("Data transaksi titipan tidak valid.");
+ const lock=LockService.getScriptLock();lock.waitLock(10000);
+ try{const sh=db_().getSheetByName("MUTASI_SALDO"),row=findRowNumber_(sh,"id_transaksi",t.id_transaksi);if(!row)throw new Error("Transaksi titipan tidak ditemukan.");
+ const others=readSheet_(sh).filter(x=>String(x.id_pelanggan)===String(t.id_pelanggan)&&String(x.id_transaksi)!==String(t.id_transaksi));
+ const balance=others.reduce((a,x)=>a+(x.jenis==="SETOR"?1:-1)*Number(x.jumlah||0),0)+(t.jenis==="SETOR"?1:-1)*Number(t.jumlah);
+ if(balance<0)throw new Error("Perubahan membuat saldo titipan menjadi minus.");
+ sh.getRange(row,1,1,SHEETS.MUTASI_SALDO.length).setValues([SHEETS.MUTASI_SALDO.map(h=>t[h]===undefined?"":t[h])]);return {id:t.id_transaksi,balance};
+ }finally{lock.releaseLock();}}
+function deleteWalletTransaction_(id){
+ const lock=LockService.getScriptLock();lock.waitLock(10000);
+ try{const sh=db_().getSheetByName("MUTASI_SALDO"),row=findRowNumber_(sh,"id_transaksi",id);if(!row)throw new Error("Transaksi titipan tidak ditemukan.");
+ const all=readSheet_(sh),t=all.find(x=>String(x.id_transaksi)===String(id));
+ const balance=all.filter(x=>String(x.id_pelanggan)===String(t.id_pelanggan)&&String(x.id_transaksi)!==String(id)).reduce((a,x)=>a+(x.jenis==="SETOR"?1:-1)*Number(x.jumlah||0),0);
+ if(balance<0)throw new Error("Transaksi tidak dapat dihapus karena saldo titipan akan menjadi minus.");sh.deleteRow(row);return {id,balance};
+ }finally{lock.releaseLock();}}
+
 function updatePayment_(payment) {
   if(!payment||!payment.id_pembayaran||!payment.id_hutang||!(Number(payment.jumlah_bayar)>0))throw new Error("Data pembayaran tidak valid.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
