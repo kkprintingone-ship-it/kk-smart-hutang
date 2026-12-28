@@ -4,3 +4,5 @@
 .wallet-name{border:0;background:none;padding:0;color:#24558b;font:inherit;font-weight:700;cursor:pointer;text-align:left}.wallet-name:hover{text-decoration:underline}.wallet-detail-info{padding:18px 21px 8px;display:grid;gap:10px}.wallet-detail-meta{display:flex;justify-content:space-between;gap:12px;font-size:12px}.wallet-detail-meta span{color:#778397}.wallet-detail-table{padding:0 20px 12px;max-height:48vh;overflow:auto}
 
 .wallet-detail-heading{margin:12px 20px 8px;font-size:13px;color:#26364b}
+
+.report-filters{align-items:end;flex-wrap:wrap}.report-filters label{display:grid;gap:7px;color:#66758a;font-size:11px;font-weight:700;min-width:170px}.report-filters button{height:40px}
