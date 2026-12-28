@@ -8,7 +8,8 @@ const SHEETS = {
   HUTANG: ["id_hutang","tanggal","id_pelanggan","keterangan","jumlah_awal","jatuh_tempo","status"],
   PEMBAYARAN: ["id_pembayaran","tanggal","id_hutang","jumlah_bayar","catatan"],
   PENGATURAN: ["kunci","nilai"],
-  TITIP_UANG: ["id_saldo","id_pelanggan","tanggal_dibuat","status"],\n  MUTASI_SALDO: ["id_transaksi","tanggal","id_pelanggan","jenis","jumlah","keterangan"]
+  TITIP_UANG: ["id_saldo","id_pelanggan","tanggal_dibuat","status"],
+  MUTASI_SALDO: ["id_transaksi","tanggal","id_pelanggan","jenis","jumlah","keterangan"]
 };
 
 function doGet(e) {
@@ -42,7 +43,8 @@ function doPost(e) {
 }
 function route_(body) {
   switch(body.action) {
-    case "getAll": return getAll_();\n    case "addWalletTransaction": return addWalletTransaction_(body.transaction);
+    case "getAll": return getAll_();
+    case "addWalletTransaction": return addWalletTransaction_(body.transaction);
     case "addCustomer": return addRow_("PELANGGAN",body.customer,"id_pelanggan");
     case "addDebt": return addDebt_(body.debt);
     case "addPayment": return addPayment_(body.payment);
