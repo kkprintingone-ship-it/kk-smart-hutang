@@ -138,7 +138,7 @@ function addWalletTransaction_(transaction) {
     return {id:transaction.id_transaksi,balance:balance+(transaction.jenis==="SETOR"?1:-1)*Number(transaction.jumlah)};
   } finally {lock.releaseLock();}
 }
-\nfunction updatePayment_(payment) {
+function updatePayment_(payment) {
   if(!payment||!payment.id_pembayaran||!payment.id_hutang||!(Number(payment.jumlah_bayar)>0))throw new Error("Data pembayaran tidak valid.");
   const lock=LockService.getScriptLock();lock.waitLock(10000);
   try {
