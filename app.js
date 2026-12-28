@@ -73,16 +73,22 @@ function debtStatus(d){
 }
 function pill(status){return '<span class="status '+status.toLowerCase().replaceAll(" ","-")+'">'+esc(status)+'</span>';}
 
-function showDebtDetail(debtId){
- const debt=state.debts.find(d=>String(d.id_hutang)===String(debtId));
- if(!debt)return;
- const customer=state.customers.find(c=>String(c.id_pelanggan)===String(debt.id_pelanggan));
- const payments=state.payments.filter(p=>String(p.id_hutang)===String(debtId)).slice().reverse();
- $("debtDetailTitle").textContent="Detail Hutang — "+(customer?.nama||"Pelanggan");
+function showDebtDetail(customerId){
+ const customer=state.customers.find(c=>String(c.id_pelanggan)===String(customerId));
+ if(!customer)return;
+ const debts=state.debts.filter(d=>String(d.id_pelanggan)===String(customerId)).slice().reverse();
+ const total=debts.reduce((sum,d)=>sum+Number(d.jumlah_awal||0),0);
+ const paid=debts.reduce((sum,d)=>sum+paymentTotal(d.id_hutang),0);
+ const outstanding=debts.reduce((sum,d)=>sum+debtBalance(d),0);
+ $("debtDetailTitle").textContent="Riwayat Hutang — "+customer.nama;
  $("debtDetailInfo").innerHTML=[
-  ["Pelanggan",customer?.nama||"-"],["Telepon",customer?.telepon||"-"],["Tanggal hutang",walletDate(debt.tanggal)],["Keterangan",debt.keterangan||"-"],["Jatuh tempo",debt.jatuh_tempo?walletDate(debt.jatuh_tempo):"-"],["Total hutang",rupiah(debt.jumlah_awal)],["Total dibayar",rupiah(paymentTotal(debtId))],["Sisa hutang",rupiah(debtBalance(debt))],["Status",debtStatus(debt)]
- ].map(([k,v])=>'<div class="wallet-detail-meta"><span>'+esc(k)+'</span><b>'+ (k==="Status"?pill(v):esc(v))+'</b></div>').join("");
- $("debtDetailRows").innerHTML=payments.map(p=>'<tr><td>'+esc(walletDate(p.tanggal))+'</td><td>'+rupiah(p.jumlah_bayar)+'</td><td>'+esc(p.catatan||"-")+'</td></tr>').join("")||'<tr><td colspan="3" class="empty">Belum ada pembayaran.</td></tr>';
+  ["Pelanggan",customer.nama],["Telepon",customer.telepon||"-"],["Jumlah transaksi hutang",String(debts.length)],["Total hutang",rupiah(total)],["Total dibayar",rupiah(paid)],["Total sisa hutang",rupiah(outstanding)]
+ ].map(([k,v])=>'<div class="wallet-detail-meta"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join("");
+ $("debtDetailRows").innerHTML=debts.map(d=>{
+  const payments=state.payments.filter(p=>String(p.id_hutang)===String(d.id_hutang));
+  return '<tr class="debt-detail-main"><td>'+esc(walletDate(d.tanggal))+'</td><td><b>'+esc(d.keterangan||"Hutang")+'</b><br>'+pill(debtStatus(d))+'</td><td>'+rupiah(d.jumlah_awal)+'</td><td>'+rupiah(debtBalance(d))+'</td></tr>'+
+   payments.map(p=>'<tr class="debt-detail-payment"><td>'+esc(walletDate(p.tanggal))+'</td><td>↳ Pembayaran'+(p.catatan?' — '+esc(p.catatan):"")+'</td><td>'+rupiah(p.jumlah_bayar)+'</td><td>-</td></tr>').join("");
+ }).join("")||'<tr><td colspan="4" class="empty">Belum ada data hutang.</td></tr>';
  $("debtDetailDialog").showModal();
 }
 function walletBalance(customerId){
@@ -117,7 +123,7 @@ function render(){
   $("totalDebt").textContent=rupiah(total);$("totalPaid").textContent=rupiah(paid);
   $("totalOutstanding").textContent=rupiah(state.debts.reduce((a,d)=>a+debtBalance(d),0));
   $("customerCount").textContent=state.customers.length;
-  $("recentDebts").innerHTML=state.debts.slice().reverse().slice(0,8).map(d=>{const c=state.customers.find(x=>x.id_pelanggan===d.id_pelanggan);return '<tr><td>'+esc(d.tanggal)+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+esc(d.keterangan)+'</td><td>'+rupiah(d.jumlah_awal)+'</td><td>'+rupiah(debtBalance(d))+'</td><td>'+pill(debtStatus(d))+'</td></tr>';}).join("")||'<tr><td colspan="6" class="empty">Belum ada data hutang.</td></tr>';
+  $("recentDebts").innerHTML=state.debts.slice().reverse().slice(0,8).map(d=>{const c=state.customers.find(x=>x.id_pelanggan===d.id_pelanggan);return '<tr><td>'+esc(d.tanggal)+'</td><td><button class="wallet-name" data-detail-customer-debt="'+esc(d.id_pelanggan)+'">'+esc(c?.nama||"-")+'</button></td><td>'+esc(d.keterangan)+'</td><td>'+rupiah(d.jumlah_awal)+'</td><td>'+rupiah(debtBalance(d))+'</td><td>'+pill(debtStatus(d))+'</td></tr>';}).join("")||'<tr><td colspan="6" class="empty">Belum ada data hutang.</td></tr>';
   const customerQuery=($("customerSearch")?.value||"").toLowerCase();
   $("customerRows").innerHTML=state.customers.filter(c=>(c.nama+" "+c.telepon).toLowerCase().includes(customerQuery)).map(c=>'<tr><td>'+esc(c.nama)+'</td><td>'+esc(c.telepon)+'</td><td>'+esc(c.alamat)+'</td><td>'+esc(c.tanggal_dibuat)+'</td><td><button class="btn light row-action" data-edit-customer="'+esc(c.id_pelanggan)+'">Edit</button> <button class="btn danger row-action" data-delete-customer="'+esc(c.id_pelanggan)+'">Hapus</button></td></tr>').join("")||'<tr><td colspan="5" class="empty">Belum ada data pelanggan.</td></tr>';
   const q=($("debtSearch")?.value||"").toLowerCase(),filter=$("statusFilter")?.value||"";
@@ -149,7 +155,7 @@ async function deleteDebt(debtId){
  catch(err){alert(err.message);}
 }
 $("customerRows").addEventListener("click",e=>{const edit=e.target.closest("[data-edit-customer]"),del=e.target.closest("[data-delete-customer]");if(edit)editCustomer(edit.dataset.editCustomer);if(del)deleteCustomer(del.dataset.deleteCustomer);});
-$("debtRows").addEventListener("click",e=>{const detail=e.target.closest("[data-detail-debt]"),edit=e.target.closest("[data-edit-debt]"),del=e.target.closest("[data-delete-debt]");if(detail)showDebtDetail(detail.dataset.detailDebt);if(edit)editDebt(edit.dataset.editDebt);if(del)deleteDebt(del.dataset.deleteDebt);});
+$("debtRows").addEventListener("click",e=>{const customerDetail=e.target.closest("[data-detail-customer-debt]"),detail=e.target.closest("[data-detail-debt]"),edit=e.target.closest("[data-edit-debt]"),del=e.target.closest("[data-delete-debt]");if(customerDetail)showDebtDetail(customerDetail.dataset.detailCustomerDebt);if(detail){const d=state.debts.find(x=>x.id_hutang===detail.dataset.detailDebt);if(d)showDebtDetail(d.id_pelanggan);}if(edit)editDebt(edit.dataset.editDebt);if(del)deleteDebt(del.dataset.deleteDebt);});
 
 $("addDebt").onclick=()=>{
  if(!state.customers.length){alert("Tambahkan pelanggan terlebih dahulu.");navigate("customers");return;}
