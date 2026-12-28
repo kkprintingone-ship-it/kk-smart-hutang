@@ -83,7 +83,7 @@ function render(){
   $("customerRows").innerHTML=state.customers.filter(c=>(c.nama+" "+c.telepon).toLowerCase().includes(customerQuery)).map(c=>'<tr><td>'+esc(c.nama)+'</td><td>'+esc(c.telepon)+'</td><td>'+esc(c.alamat)+'</td><td>'+esc(c.tanggal_dibuat)+'</td><td><button class="btn light row-action" data-edit-customer="'+esc(c.id_pelanggan)+'">Edit</button> <button class="btn danger row-action" data-delete-customer="'+esc(c.id_pelanggan)+'">Hapus</button></td></tr>').join("")||'<tr><td colspan="5" class="empty">Belum ada data pelanggan.</td></tr>';
   const q=($("debtSearch")?.value||"").toLowerCase(),filter=$("statusFilter")?.value||"";
   $("debtRows").innerHTML=state.debts.filter(d=>{const c=state.customers.find(x=>x.id_pelanggan===d.id_pelanggan);return ((c?.nama||"")+" "+(d.keterangan||"")).toLowerCase().includes(q)&&(!filter||debtStatus(d)===filter);}).map(d=>{const c=state.customers.find(x=>x.id_pelanggan===d.id_pelanggan);return '<tr><td>'+esc(d.tanggal)+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+esc(d.keterangan)+'</td><td>'+rupiah(d.jumlah_awal)+'</td><td>'+rupiah(paymentTotal(d.id_hutang))+'</td><td>'+rupiah(debtBalance(d))+'</td><td>'+pill(debtStatus(d))+'</td><td><button class="btn light row-action" data-edit-debt="'+esc(d.id_hutang)+'">Edit</button> <button class="btn danger row-action" data-delete-debt="'+esc(d.id_hutang)+'">Hapus</button></td></tr>';}).join("")||'<tr><td colspan="8" class="empty">Belum ada data hutang.</td></tr>';
-  $("paymentRows").innerHTML=state.payments.slice().reverse().map(p=>{const d=state.debts.find(x=>x.id_hutang===p.id_hutang),c=state.customers.find(x=>x.id_pelanggan===d?.id_pelanggan);return '<tr><td>'+esc(p.tanggal)+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+esc(p.id_hutang)+'</td><td>'+rupiah(p.jumlah_bayar)+'</td><td>'+esc(p.catatan)+'</td></tr>';}).join("")||'<tr><td colspan="5" class="empty">Belum ada pembayaran.</td></tr>';
+  $("paymentRows").innerHTML=state.payments.slice().reverse().map(p=>{const d=state.debts.find(x=>x.id_hutang===p.id_hutang),c=state.customers.find(x=>x.id_pelanggan===d?.id_pelanggan);return '<tr><td>'+esc(p.tanggal)+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+esc(p.id_hutang)+'</td><td>'+rupiah(p.jumlah_bayar)+'</td><td>'+esc(p.catatan)+'</td><td><button class="btn light row-action" data-edit-payment="'+esc(p.id_pembayaran)+'">Edit</button> <button class="btn danger row-action" data-delete-payment="'+esc(p.id_pembayaran)+'">Hapus</button></td></tr>';}).join("")||'<tr><td colspan="6" class="empty">Belum ada pembayaran.</td></tr>';
   $("reportDebtCount").textContent=state.debts.length;$("reportPaidCount").textContent=state.debts.filter(d=>debtStatus(d)==="LUNAS").length;$("reportOpenCount").textContent=state.debts.filter(d=>debtStatus(d)!=="LUNAS").length;
 }
 $("addCustomer").onclick=()=>openForm("Tambah Pelanggan",[{name:"nama",label:"Nama pelanggan"},{name:"telepon",label:"Nomor telepon",required:false},{name:"alamat",label:"Alamat",required:false}],async d=>{const customer={id_pelanggan:id("PLG"),...d,tanggal_dibuat:today()};await api("addCustomer",{customer});state.customers.push(customer);render();});
@@ -120,6 +120,25 @@ $("addPayment").onclick=()=>{
  if(!open.length){alert("Tidak ada hutang yang memiliki sisa tagihan.");return;}
  openForm("Catat Pembayaran",[{name:"id_hutang",label:"Pilih hutang",options:open.map(d=>({value:d.id_hutang,label:(state.customers.find(c=>c.id_pelanggan===d.id_pelanggan)?.nama||"Pelanggan")+" — sisa "+rupiah(debtBalance(d))}))},{name:"tanggal",label:"Tanggal bayar",type:"date",value:today()},{name:"jumlah_bayar",label:"Jumlah pembayaran (Rp)",type:"number",min:1},{name:"catatan",label:"Catatan",required:false}],async d=>{d.jumlah_bayar=Number(d.jumlah_bayar);const debt=state.debts.find(x=>x.id_hutang===d.id_hutang);if(d.jumlah_bayar>debtBalance(debt))throw new Error("Pembayaran melebihi sisa hutang.");const payment={id_pembayaran:id("BYR"),...d};await api("addPayment",{payment});state.payments.push(payment);render();});
 };
+function editPayment(paymentId){
+ const p=state.payments.find(x=>x.id_pembayaran===paymentId);if(!p)return;
+ const otherPaid=state.payments.filter(x=>x.id_hutang===p.id_hutang&&x.id_pembayaran!==paymentId).reduce((a,x)=>a+Number(x.jumlah_bayar||0),0);
+ const debt=state.debts.find(x=>x.id_hutang===p.id_hutang);
+ if(!debt){alert("Data hutang untuk pembayaran ini tidak ditemukan.");return;}
+ openForm("Edit Pembayaran",[{name:"tanggal",label:"Tanggal bayar",type:"date",value:p.tanggal},{name:"jumlah_bayar",label:"Jumlah pembayaran (Rp)",type:"number",min:1,value:p.jumlah_bayar},{name:"catatan",label:"Catatan",required:false,value:p.catatan}],async data=>{
+  data.jumlah_bayar=Number(data.jumlah_bayar);
+  const max=Number(debt.jumlah_awal)-otherPaid;
+  if(data.jumlah_bayar>max)throw new Error("Jumlah melebihi sisa hutang yang tersedia ("+rupiah(max)+").");
+  const updated={...p,...data};await api("updatePayment",{payment:updated});Object.assign(p,updated);render();
+ });
+}
+async function deletePayment(paymentId){
+ const p=state.payments.find(x=>x.id_pembayaran===paymentId);if(!p)return;
+ if(!confirm("Hapus pembayaran sebesar "+rupiah(p.jumlah_bayar)+"? Sisa hutang akan dihitung ulang."))return;
+ try{await api("deletePayment",{id_pembayaran:paymentId});state.payments=state.payments.filter(x=>x.id_pembayaran!==paymentId);render();}
+ catch(err){alert(err.message);}
+}
+$("paymentRows").addEventListener("click",e=>{const edit=e.target.closest("[data-edit-payment]"),del=e.target.closest("[data-delete-payment]");if(edit)editPayment(edit.dataset.editPayment);if(del)deletePayment(del.dataset.deletePayment);});
 $("customerSearch").addEventListener("input",render);$("debtSearch").addEventListener("input",render);$("statusFilter").addEventListener("change",render);
 $("saveSettings").onclick=()=>{state.apiUrl=$("apiUrl").value.trim();localStorage.setItem("kksh_api_url",state.apiUrl);$("settingsMessage").textContent="URL disimpan di browser ini.";refresh();};
 $("testConnection").onclick=async()=>{try{const r=await api("getAll");$("settingsMessage").textContent="Koneksi berhasil. Data berhasil dibaca.";state.customers=r.customers||[];state.debts=r.debts||[];state.payments=r.payments||[];render();$("connectionText").textContent="Terhubung ke Google Sheets";$("connectionDot").parentElement.classList.add("connected");}catch(e){$("settingsMessage").textContent="Tes gagal: "+e.message;}};
