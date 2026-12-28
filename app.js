@@ -150,6 +150,7 @@ function render(){
   $("paymentRows").innerHTML=state.payments.slice().reverse().map(p=>{const d=state.debts.find(x=>x.id_hutang===p.id_hutang),c=state.customers.find(x=>x.id_pelanggan===d?.id_pelanggan);return '<tr><td>'+esc(p.tanggal)+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+esc(p.id_hutang)+'</td><td>'+rupiah(p.jumlah_bayar)+'</td><td>'+esc(p.catatan)+'</td><td><button class="btn light row-action" data-print-payment="'+esc(p.id_pembayaran)+'">Nota</button> <button class="btn light row-action" data-edit-payment="'+esc(p.id_pembayaran)+'">Edit</button> <button class="btn danger row-action" data-delete-payment="'+esc(p.id_pembayaran)+'">Hapus</button></td></tr>';}).join("")||'<tr><td colspan="6" class="empty">Belum ada pembayaran.</td></tr>';
   renderWallet();
   $("reportDebtCount").textContent=state.debts.length;$("reportPaidCount").textContent=state.debts.filter(d=>debtStatus(d)==="LUNAS").length;$("reportOpenCount").textContent=state.debts.filter(d=>debtStatus(d)!=="LUNAS").length;
+  renderReport();
 }
 $("addCustomer").onclick=()=>openForm("Tambah Pelanggan",[{name:"nama",label:"Nama pelanggan"},{name:"telepon",label:"Nomor telepon",required:false},{name:"alamat",label:"Alamat",required:false}],async d=>{const customer={id_pelanggan:id("PLG"),...d,tanggal_dibuat:today()};await api("addCustomer",{customer});state.customers.push(customer);render();});
 function editCustomer(customerId){
@@ -242,6 +243,46 @@ async function walletTransaction(kind){
   }catch(err){if(printWindow)printWindow.close();throw err;}
  });
 } 
+
+function reportFilteredDebts(){
+ const start=$("reportStart")?.value||"",end=$("reportEnd")?.value||"",status=$("reportStatus")?.value||"";
+ return state.debts.filter(d=>{
+  const date=String(d.tanggal||"").slice(0,10);
+  return (!start||date>=start)&&(!end||date<=end)&&(!status||debtStatus(d)===status);
+ }).slice().sort((a,b)=>String(b.tanggal||"").localeCompare(String(a.tanggal||"")));
+}
+function renderReport(){
+ const rows=reportFilteredDebts();
+ const total=rows.reduce((s,d)=>s+Number(d.jumlah_awal||0),0);
+ const paid=rows.reduce((s,d)=>s+paymentTotal(d.id_hutang),0);
+ const outstanding=rows.reduce((s,d)=>s+debtBalance(d),0);
+ $("reportDebtCount").textContent=rows.length;
+ $("reportPaidCount").textContent=rows.filter(d=>debtStatus(d)==="LUNAS").length;
+ $("reportOpenCount").textContent=rows.filter(d=>debtStatus(d)!=="LUNAS").length;
+ $("reportTotalAmount").textContent=rupiah(total);
+ $("reportPaidAmount").textContent=rupiah(paid);
+ $("reportOutstandingAmount").textContent=rupiah(outstanding);
+ $("reportRows").innerHTML=rows.map(d=>{
+  const c=state.customers.find(x=>String(x.id_pelanggan)===String(d.id_pelanggan));
+  return '<tr><td>'+esc(walletDate(d.tanggal))+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+esc(d.keterangan||"-")+'</td><td>'+rupiah(d.jumlah_awal)+'</td><td>'+rupiah(paymentTotal(d.id_hutang))+'</td><td>'+rupiah(debtBalance(d))+'</td><td>'+pill(debtStatus(d))+'</td></tr>';
+ }).join("")||'<tr><td colspan="7" class="empty">Tidak ada transaksi pada filter ini.</td></tr>';
+}
+function printReport(){
+ const rows=reportFilteredDebts();
+ const start=$("reportStart").value||"Semua",end=$("reportEnd").value||"Semua";
+ const body=rows.map(d=>{
+  const c=state.customers.find(x=>String(x.id_pelanggan)===String(d.id_pelanggan));
+  return '<tr><td>'+esc(walletDate(d.tanggal))+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+esc(d.keterangan||"-")+'</td><td>'+rupiah(d.jumlah_awal)+'</td><td>'+rupiah(paymentTotal(d.id_hutang))+'</td><td>'+rupiah(debtBalance(d))+'</td><td>'+esc(debtStatus(d))+'</td></tr>';
+ }).join("");
+ const w=window.open("about:blank","_blank","width=1000,height=750");if(!w){alert("Izinkan pop-up browser untuk mencetak laporan.");return;}
+ w.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan Piutang KK PRINTING</title><style>body{font:12px Arial;color:#172338;padding:20px}h2,p{text-align:center;margin:5px}table{border-collapse:collapse;width:100%;margin-top:20px}th,td{border:1px solid #ccd3dd;padding:8px;text-align:left}th{background:#eef2f7}@page{size:landscape;margin:12mm}</style></head><body><h2>KK PRINTING & STATIONERY</h2><p>LAPORAN PIUTANG</p><p>Periode: '+esc(start)+' s/d '+esc(end)+'</p><table><thead><tr><th>Tanggal</th><th>Pelanggan</th><th>Keterangan</th><th>Hutang</th><th>Terbayar</th><th>Sisa</th><th>Status</th></tr></thead><tbody>'+body+'</tbody></table><script>window.onload=()=>window.print();<\/script></body></html>');
+ w.document.close();
+}
+
+$("reportStart").value=new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10);
+$("reportEnd").value=today();
+$("reportStart").addEventListener("change",renderReport);$("reportEnd").addEventListener("change",renderReport);$("reportStatus").addEventListener("change",renderReport);
+$("printReport").onclick=printReport;
 $("customerSearch").addEventListener("input",render);$("debtSearch").addEventListener("input",render);$("statusFilter").addEventListener("change",render);
 $("saveSettings").onclick=()=>{state.apiUrl=$("apiUrl").value.trim();localStorage.setItem("kksh_api_url",state.apiUrl);$("settingsMessage").textContent="URL disimpan di browser ini.";refresh();};
 $("testConnection").onclick=async()=>{try{const r=await api("getAll");$("settingsMessage").textContent="Koneksi berhasil. Data berhasil dibaca.";state.customers=r.customers||[];state.debts=r.debts||[];state.payments=r.payments||[];render();$("connectionText").textContent="Terhubung ke Google Sheets";$("connectionDot").parentElement.classList.add("connected");}catch(e){$("settingsMessage").textContent="Tes gagal: "+e.message;}};
