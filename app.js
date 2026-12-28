@@ -76,14 +76,27 @@ function pill(status){return '<span class="status '+status.toLowerCase().replace
 function walletBalance(customerId){
  return state.walletTransactions.filter(t=>String(t.id_pelanggan)===String(customerId)).reduce((sum,t)=>sum+(t.jenis==="SETOR"?1:-1)*Number(t.jumlah||0),0);
 }
+function walletDate(value){
+ const d=new Date(String(value||"").includes("T")?value:String(value||"")+"T00:00:00");
+ return Number.isNaN(d.getTime())?String(value||"-"):new Intl.DateTimeFormat("id-ID",{day:"2-digit",month:"2-digit",year:"numeric"}).format(d);
+}
+function showWalletDetail(customerId){
+ const customer=state.customers.find(c=>String(c.id_pelanggan)===String(customerId));
+ if(!customer)return;
+ const transactions=state.walletTransactions.filter(t=>String(t.id_pelanggan)===String(customerId)).slice().reverse();
+ $("walletDetailTitle").textContent="Detail Titipan — "+customer.nama;
+ $("walletDetailInfo").innerHTML='<div class="wallet-detail-meta"><span>Telepon</span><b>'+esc(customer.telepon||"-")+'</b></div><div class="wallet-detail-meta"><span>Saldo saat ini</span><b>'+rupiah(walletBalance(customerId))+'</b></div>';
+ $("walletDetailRows").innerHTML=transactions.map(t=>'<tr><td>'+esc(walletDate(t.tanggal))+'</td><td>'+pill(t.jenis)+'</td><td>'+rupiah(t.jumlah)+'</td><td>'+esc(t.keterangan||"-")+'</td></tr>').join("")||'<tr><td colspan="4" class="empty">Belum ada transaksi.</td></tr>';
+ $("walletDetailDialog").showModal();
+}
 function renderWallet(){
  const q=($("walletSearch")?.value||"").toLowerCase();
  const active=state.walletAccounts.filter(a=>walletBalance(a.id_pelanggan)>0 || state.walletTransactions.some(t=>String(t.id_pelanggan)===String(a.id_pelanggan)));
  $("walletTotal").textContent=rupiah(state.walletTransactions.reduce((sum,t)=>sum+(t.jenis==="SETOR"?1:-1)*Number(t.jumlah||0),0));
  $("walletCustomerCount").textContent=active.length;
  $("walletTransactionCount").textContent=state.walletTransactions.length;
- $("walletAccounts").innerHTML=active.filter(a=>{const c=state.customers.find(x=>String(x.id_pelanggan)===String(a.id_pelanggan));return (c?.nama||"").toLowerCase().includes(q);}).map(a=>{const c=state.customers.find(x=>String(x.id_pelanggan)===String(a.id_pelanggan));return '<tr><td>'+esc(c?.nama||"Pelanggan tidak ditemukan")+'</td><td>'+esc(c?.telepon||"-")+'</td><td><b>'+rupiah(walletBalance(a.id_pelanggan))+'</b></td></tr>';}).join("")||'<tr><td colspan="3" class="empty">Belum ada saldo titipan.</td></tr>';
- $("walletTransactions").innerHTML=state.walletTransactions.slice().reverse().map(t=>{const c=state.customers.find(x=>String(x.id_pelanggan)===String(t.id_pelanggan));return '<tr><td>'+esc(t.tanggal)+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+pill(t.jenis)+'</td><td>'+rupiah(t.jumlah)+'</td><td>'+esc(t.keterangan||"-")+'</td></tr>';}).join("")||'<tr><td colspan="5" class="empty">Belum ada transaksi.</td></tr>';
+ $("walletAccounts").innerHTML=active.filter(a=>{const c=state.customers.find(x=>String(x.id_pelanggan)===String(a.id_pelanggan));return (c?.nama||"").toLowerCase().includes(q);}).map(a=>{const c=state.customers.find(x=>String(x.id_pelanggan)===String(a.id_pelanggan));return '<tr><td><button class="wallet-name" data-wallet-detail="'+esc(a.id_pelanggan)+'">'+esc(c?.nama||"Pelanggan tidak ditemukan")+'</button></td><td>'+esc(c?.telepon||"-")+'</td><td><b>'+rupiah(walletBalance(a.id_pelanggan))+'</b></td></tr>';}).join("")||'<tr><td colspan="3" class="empty">Belum ada saldo titipan.</td></tr>';
+ $("walletTransactions").innerHTML=state.walletTransactions.slice().reverse().map(t=>{const c=state.customers.find(x=>String(x.id_pelanggan)===String(t.id_pelanggan));return '<tr><td>'+esc(walletDate(t.tanggal))+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+pill(t.jenis)+'</td><td>'+rupiah(t.jumlah)+'</td><td>'+esc(t.keterangan||"-")+'</td></tr>';}).join("")||'<tr><td colspan="5" class="empty">Belum ada transaksi.</td></tr>';
 }
 
 function render(){
@@ -197,3 +210,4 @@ $("saveSettings").onclick=()=>{state.apiUrl=$("apiUrl").value.trim();localStorag
 $("testConnection").onclick=async()=>{try{const r=await api("getAll");$("settingsMessage").textContent="Koneksi berhasil. Data berhasil dibaca.";state.customers=r.customers||[];state.debts=r.debts||[];state.payments=r.payments||[];render();$("connectionText").textContent="Terhubung ke Google Sheets";$("connectionDot").parentElement.classList.add("connected");}catch(e){$("settingsMessage").textContent="Tes gagal: "+e.message;}};
 $("exportCsv").onclick=()=>{const rows=[["Tanggal","Pelanggan","Keterangan","Jumlah Hutang","Terbayar","Sisa","Status"],...state.debts.map(d=>[d.tanggal,state.customers.find(c=>c.id_pelanggan===d.id_pelanggan)?.nama||"",d.keterangan,d.jumlah_awal,paymentTotal(d.id_hutang),debtBalance(d),debtStatus(d)])];const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.download="laporan-kk-smart-hutang.csv";a.click();URL.revokeObjectURL(a.href);};
 $("apiUrl").value=state.apiUrl;render();refresh();
+\n$("walletAccounts").addEventListener("click",e=>{const b=e.target.closest("[data-wallet-detail]");if(b)showWalletDetail(b.dataset.walletDetail);});\n$("closeWalletDetail").onclick=()=>$("walletDetailDialog").close();\n$("closeWalletDetailBottom").onclick=()=>$("walletDetailDialog").close();\n
