@@ -11,16 +11,21 @@ const SHEETS = {
 };
 
 function doGet() {
-  return json_({success:true,app:"KK SMART HUTANG",message:"API aktif. Gunakan POST JSON."});
+  return HtmlService.createTemplateFromFile("Index").evaluate()
+    .setTitle("KK SMART HUTANG")
+    .addMetaTag("viewport", "width=device-width, initial-scale=1");
 }
 
-function doPost(e) {
+function include(filename) {
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+
+function apiRouter(action, payload) {
   try {
-    const body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
-    const result = route_(body);
-    return json_({success:true,...result});
+    const result = route_({action:action, ...(payload || {})});
+    return {success:true, ...result};
   } catch (err) {
-    return json_({success:false,message:err.message || String(err)});
+    return {success:false, message:err.message || String(err)};
   }
 }
 
