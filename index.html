@@ -83,6 +83,12 @@
     </main>
   </div>
 
+  <dialog id="walletDetailDialog">
+    <div class="dialog-head"><h3 id="walletDetailTitle">Detail Titipan</h3><button class="icon-button" id="closeWalletDetail" aria-label="Tutup">×</button></div>
+    <div id="walletDetailInfo" class="wallet-detail-info"></div>
+    <div class="table-wrap wallet-detail-table"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Jumlah</th><th>Keterangan</th></tr></thead><tbody id="walletDetailRows"></tbody></table></div>
+    <div class="dialog-actions"><button class="btn light" id="closeWalletDetailBottom">Tutup</button></div>
+  </dialog>
   <dialog id="formDialog">
     <form method="dialog" id="dataForm">
       <div class="dialog-head"><h3 id="dialogTitle">Form</h3><button class="icon-button" value="cancel" aria-label="Tutup">×</button></div>
