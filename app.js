@@ -1,6 +1,6 @@
 /* KK SMART HUTANG - frontend starter */
 const $ = (id) => document.getElementById(id);
-const state = { apiUrl: localStorage.getItem("kksh_api_url") || "", customers: [], debts: [], payments: [], view: "dashboard" };
+const state = { apiUrl: localStorage.getItem("kksh_api_url") || "", customers: [], debts: [], payments: [], walletAccounts: [], walletTransactions: [], view: "dashboard" };
 const rupiah = (n) => new Intl.NumberFormat("id-ID", {style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n)||0);
 const today = () => new Date().toISOString().slice(0,10);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -11,7 +11,7 @@ function navigate(view){
   document.querySelectorAll(".view").forEach(el=>el.classList.add("hidden"));
   $(view+"View")?.classList.remove("hidden");
   document.querySelectorAll(".nav-link").forEach(el=>el.classList.toggle("active",el.dataset.view===view));
-  $("pageTitle").textContent=({dashboard:"Dashboard",customers:"Pelanggan",debts:"Data Hutang",payments:"Pembayaran",reports:"Laporan",settings:"Pengaturan"})[view]||"Dashboard";
+  $("pageTitle").textContent=({dashboard:"Dashboard",customers:"Pelanggan",debts:"Data Hutang",payments:"Pembayaran",wallet:"Titip Uang",reports:"Laporan",settings:"Pengaturan"})[view]||"Dashboard";
   $("sidebar").classList.remove("open");
 }
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));
@@ -57,7 +57,7 @@ async function refresh(){
   if(!state.apiUrl){render();return;}
   try{
     const data=await api("getAll");
-    state.customers=data.customers||[];state.debts=data.debts||[];state.payments=data.payments||[];
+    state.customers=data.customers||[];state.debts=data.debts||[];state.payments=data.payments||[];state.walletAccounts=data.walletAccounts||[];state.walletTransactions=data.walletTransactions||[];
     $("connectionText").textContent="Terhubung ke Google Sheets";$("connectionDot").parentElement.classList.add("connected");
   }catch(err){$("connectionText").textContent="Koneksi gagal";$("connectionDot").parentElement.classList.remove("connected");$("settingsMessage").textContent=err.message;}
   render();
@@ -72,7 +72,20 @@ function debtStatus(d){
   return "BELUM BAYAR";
 }
 function pill(status){return '<span class="status '+status.toLowerCase().replaceAll(" ","-")+'">'+esc(status)+'</span>';}
-function render(){
+
+function walletBalance(customerId){
+ return state.walletTransactions.filter(t=>String(t.id_pelanggan)===String(customerId)).reduce((sum,t)=>sum+(t.jenis==="SETOR"?1:-1)*Number(t.jumlah||0),0);
+}
+function renderWallet(){
+ const q=($("walletSearch")?.value||"").toLowerCase();
+ const active=state.walletAccounts.filter(a=>walletBalance(a.id_pelanggan)>0 || state.walletTransactions.some(t=>String(t.id_pelanggan)===String(a.id_pelanggan)));
+ $("walletTotal").textContent=rupiah(state.walletTransactions.reduce((sum,t)=>sum+(t.jenis==="SETOR"?1:-1)*Number(t.jumlah||0),0));
+ $("walletCustomerCount").textContent=active.length;
+ $("walletTransactionCount").textContent=state.walletTransactions.length;
+ $("walletAccounts").innerHTML=active.filter(a=>{const c=state.customers.find(x=>String(x.id_pelanggan)===String(a.id_pelanggan));return (c?.nama||"").toLowerCase().includes(q);}).map(a=>{const c=state.customers.find(x=>String(x.id_pelanggan)===String(a.id_pelanggan));return '<tr><td>'+esc(c?.nama||"Pelanggan tidak ditemukan")+'</td><td>'+esc(c?.telepon||"-")+'</td><td><b>'+rupiah(walletBalance(a.id_pelanggan))+'</b></td></tr>';}).join("")||'<tr><td colspan="3" class="empty">Belum ada saldo titipan.</td></tr>';
+ $("walletTransactions").innerHTML=state.walletTransactions.slice().reverse().map(t=>{const c=state.customers.find(x=>String(x.id_pelanggan)===String(t.id_pelanggan));return '<tr><td>'+esc(t.tanggal)+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+pill(t.jenis)+'</td><td>'+rupiah(t.jumlah)+'</td><td>'+esc(t.keterangan||"-")+'</td></tr>';}).join("")||'<tr><td colspan="5" class="empty">Belum ada transaksi.</td></tr>';
+}
+\nfunction render(){
   const total=state.debts.reduce((a,d)=>a+Number(d.jumlah_awal||0),0);
   const paid=state.payments.reduce((a,p)=>a+Number(p.jumlah_bayar||0),0);
   $("totalDebt").textContent=rupiah(total);$("totalPaid").textContent=rupiah(paid);
@@ -84,7 +97,7 @@ function render(){
   const q=($("debtSearch")?.value||"").toLowerCase(),filter=$("statusFilter")?.value||"";
   $("debtRows").innerHTML=state.debts.filter(d=>{const c=state.customers.find(x=>x.id_pelanggan===d.id_pelanggan);return ((c?.nama||"")+" "+(d.keterangan||"")).toLowerCase().includes(q)&&(!filter||debtStatus(d)===filter);}).map(d=>{const c=state.customers.find(x=>x.id_pelanggan===d.id_pelanggan);return '<tr><td>'+esc(d.tanggal)+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+esc(d.keterangan)+'</td><td>'+rupiah(d.jumlah_awal)+'</td><td>'+rupiah(paymentTotal(d.id_hutang))+'</td><td>'+rupiah(debtBalance(d))+'</td><td>'+pill(debtStatus(d))+'</td><td><button class="btn light row-action" data-edit-debt="'+esc(d.id_hutang)+'">Edit</button> <button class="btn danger row-action" data-delete-debt="'+esc(d.id_hutang)+'">Hapus</button></td></tr>';}).join("")||'<tr><td colspan="8" class="empty">Belum ada data hutang.</td></tr>';
   $("paymentRows").innerHTML=state.payments.slice().reverse().map(p=>{const d=state.debts.find(x=>x.id_hutang===p.id_hutang),c=state.customers.find(x=>x.id_pelanggan===d?.id_pelanggan);return '<tr><td>'+esc(p.tanggal)+'</td><td>'+esc(c?.nama||"-")+'</td><td>'+esc(p.id_hutang)+'</td><td>'+rupiah(p.jumlah_bayar)+'</td><td>'+esc(p.catatan)+'</td><td><button class="btn light row-action" data-edit-payment="'+esc(p.id_pembayaran)+'">Edit</button> <button class="btn danger row-action" data-delete-payment="'+esc(p.id_pembayaran)+'">Hapus</button></td></tr>';}).join("")||'<tr><td colspan="6" class="empty">Belum ada pembayaran.</td></tr>';
-  $("reportDebtCount").textContent=state.debts.length;$("reportPaidCount").textContent=state.debts.filter(d=>debtStatus(d)==="LUNAS").length;$("reportOpenCount").textContent=state.debts.filter(d=>debtStatus(d)!=="LUNAS").length;
+  renderWallet();\n  $("reportDebtCount").textContent=state.debts.length;$("reportPaidCount").textContent=state.debts.filter(d=>debtStatus(d)==="LUNAS").length;$("reportOpenCount").textContent=state.debts.filter(d=>debtStatus(d)!=="LUNAS").length;
 }
 $("addCustomer").onclick=()=>openForm("Tambah Pelanggan",[{name:"nama",label:"Nama pelanggan"},{name:"telepon",label:"Nomor telepon",required:false},{name:"alamat",label:"Alamat",required:false}],async d=>{const customer={id_pelanggan:id("PLG"),...d,tanggal_dibuat:today()};await api("addCustomer",{customer});state.customers.push(customer);render();});
 function editCustomer(customerId){
@@ -139,7 +152,7 @@ async function deletePayment(paymentId){
  catch(err){alert(err.message);}
 }
 $("paymentRows").addEventListener("click",e=>{const edit=e.target.closest("[data-edit-payment]"),del=e.target.closest("[data-delete-payment]");if(edit)editPayment(edit.dataset.editPayment);if(del)deletePayment(del.dataset.deletePayment);});
-$("customerSearch").addEventListener("input",render);$("debtSearch").addEventListener("input",render);$("statusFilter").addEventListener("change",render);
+$("walletSearch").addEventListener("input",renderWallet);\n$("depositMoney").onclick=()=>walletTransaction("SETOR");\n$("withdrawMoney").onclick=()=>walletTransaction("TARIK");\nasync function walletTransaction(kind){\n if(!state.customers.length){alert("Tambahkan pelanggan terlebih dahulu.");navigate("customers");return;}\n const fields=[{name:"id_pelanggan",label:"Pelanggan",options:state.customers.map(c=>({value:c.id_pelanggan,label:c.nama}))},{name:"tanggal",label:"Tanggal",type:"date",value:today()},{name:"jumlah",label:"Jumlah uang (Rp)",type:"number",min:1},{name:"keterangan",label:"Keterangan",required:false}];\n openForm(kind==="SETOR"?"Setor Titip Uang":"Ambil Titip Uang",fields,async d=>{d.jumlah=Number(d.jumlah);const current=walletBalance(d.id_pelanggan);if(kind==="TARIK"&&d.jumlah>current)throw new Error("Penarikan melebihi saldo titipan ("+rupiah(current)+").");const transaction={id_transaksi:id("TPU"),id_pelanggan:d.id_pelanggan,tanggal:d.tanggal,jenis:kind,jumlah:d.jumlah,keterangan:d.keterangan||""};await api("addWalletTransaction",{transaction});await refresh();});\n}\n$("customerSearch").addEventListener("input",render);$("debtSearch").addEventListener("input",render);$("statusFilter").addEventListener("change",render);
 $("saveSettings").onclick=()=>{state.apiUrl=$("apiUrl").value.trim();localStorage.setItem("kksh_api_url",state.apiUrl);$("settingsMessage").textContent="URL disimpan di browser ini.";refresh();};
 $("testConnection").onclick=async()=>{try{const r=await api("getAll");$("settingsMessage").textContent="Koneksi berhasil. Data berhasil dibaca.";state.customers=r.customers||[];state.debts=r.debts||[];state.payments=r.payments||[];render();$("connectionText").textContent="Terhubung ke Google Sheets";$("connectionDot").parentElement.classList.add("connected");}catch(e){$("settingsMessage").textContent="Tes gagal: "+e.message;}};
 $("exportCsv").onclick=()=>{const rows=[["Tanggal","Pelanggan","Keterangan","Jumlah Hutang","Terbayar","Sisa","Status"],...state.debts.map(d=>[d.tanggal,state.customers.find(c=>c.id_pelanggan===d.id_pelanggan)?.nama||"",d.keterangan,d.jumlah_awal,paymentTotal(d.id_hutang),debtBalance(d),debtStatus(d)])];const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));a.download="laporan-kk-smart-hutang.csv";a.click();URL.revokeObjectURL(a.href);};
