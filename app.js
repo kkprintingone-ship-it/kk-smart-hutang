@@ -231,4 +231,6 @@ $("apiUrl").value=state.apiUrl;render();refresh();
 $("walletAccounts").addEventListener("click",e=>{const b=e.target.closest("[data-wallet-detail]");if(b)showWalletDetail(b.dataset.walletDetail);});
 $("closeWalletDetail").onclick=()=>$("walletDetailDialog").close();
 $("closeWalletDetailBottom").onclick=()=>$("walletDetailDialog").close();
-\n$("closeDebtDetail").onclick=()=>$("debtDetailDialog").close();\n$("closeDebtDetailBottom").onclick=()=>$("debtDetailDialog").close();\n
+
+$("closeDebtDetail").onclick=()=>$("debtDetailDialog").close();
+$("closeDebtDetailBottom").onclick=()=>$("debtDetailDialog").close();
