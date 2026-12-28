@@ -158,7 +158,8 @@ $("walletSearch").addEventListener("input",renderWallet);
 $("depositMoney").onclick=()=>walletTransaction("SETOR"); 
 $("withdrawMoney").onclick=()=>walletTransaction("TARIK");
 async function walletTransaction(kind){
- if(!state.customers.length){alert("Tambahkan pelanggan terlebih dahulu.");navigate("customers");return;}\n const fields=[{name:"id_pelanggan",label:"Pelanggan",options:state.customers.map(c=>({value:c.id_pelanggan,label:c.nama}))},{name:"tanggal",label:"Tanggal",type:"date",value:today()},{name:"jumlah",label:"Jumlah uang (Rp)",type:"number",min:1},{name:"keterangan",label:"Keterangan",required:false}];
+ if(!state.customers.length){alert("Tambahkan pelanggan terlebih dahulu.");navigate("customers");return;}
+ const fields=[{name:"id_pelanggan",label:"Pelanggan",options:state.customers.map(c=>({value:c.id_pelanggan,label:c.nama}))},{name:"tanggal",label:"Tanggal",type:"date",value:today()},{name:"jumlah",label:"Jumlah uang (Rp)",type:"number",min:1},{name:"keterangan",label:"Keterangan",required:false}];
  openForm(kind==="SETOR"?"Setor Titip Uang":"Ambil Titip Uang",fields,async d=>{d.jumlah=Number(d.jumlah);const current=walletBalance(d.id_pelanggan);if(kind==="TARIK"&&d.jumlah>current)throw new Error("Penarikan melebihi saldo titipan ("+rupiah(current)+").");const transaction={id_transaksi:id("TPU"),id_pelanggan:d.id_pelanggan,tanggal:d.tanggal,jenis:kind,jumlah:d.jumlah,keterangan:d.keterangan||""};await api("addWalletTransaction",{transaction});await refresh();});
 } 
 $("customerSearch").addEventListener("input",render);$("debtSearch").addEventListener("input",render);$("statusFilter").addEventListener("change",render);
