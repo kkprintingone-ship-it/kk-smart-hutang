@@ -99,10 +99,12 @@
       <section id="settingsView" class="view hidden">
         <div class="section-head"><div><h2>Pengaturan koneksi</h2><p>Hubungkan aplikasi ke Google Apps Script Web App.</p></div></div>
         <div class="panel settings-panel"><label>URL Web App Google Apps Script<input id="apiUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"></label><div class="actions"><button class="btn primary" id="saveSettings">Simpan Koneksi</button><button class="btn light" id="testConnection">Tes Koneksi</button></div><p class="hint">URL disimpan di penyimpanan browser perangkat ini. Jangan masukkan data rahasia ke repositori publik.</p><div id="settingsMessage" class="message"></div></div>
+        <div class="panel settings-panel"><div class="panel-head"><div><h3>Arsip &amp; Reset Periode</h3><p>Backup data, arsipkan riwayat lama, dan bawa saldo terakhir ke periode baru.</p></div></div><p class="hint">Pelanggan tetap disimpan. Sisa hutang dibawa sebagai saldo awal dan saldo titipan dibuat sebagai transaksi pembuka. Riwayat lama tetap tersedia di sheet arsip.</p><div class="actions"><button class="btn light" id="viewArchives">Lihat Arsip</button><button class="btn danger" id="resetPeriod">Backup &amp; Reset Periode</button></div><div id="archiveMessage" class="message"></div><div id="archiveSummary"></div></div>
       </section>
     </main>
   </div>
 
+  <dialog id="archiveDialog"><div class="dialog-head"><h3>Arsip Transaksi</h3><button class="icon-button" id="closeArchive" aria-label="Tutup">×</button></div><div id="archiveContent"></div><div class="dialog-actions"><button class="btn light" id="closeArchiveBottom">Tutup</button></div></dialog>
   <dialog id="debtDetailDialog">
     <div class="dialog-head"><h3 id="debtDetailTitle">Detail Hutang</h3><button class="icon-button" id="closeDebtDetail" aria-label="Tutup">×</button></div>
     <div id="debtDetailInfo" class="wallet-detail-info"></div>
