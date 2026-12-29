@@ -47,7 +47,7 @@ function doPost(e) {
 function route_(body) {
   switch(body.action) {
     case "getAll": return getAll_();
-    case "resetPeriod": return resetPeriod_();
+    case "resetPeriod": requireResetKey_(body.resetKey); return resetPeriod_();
     case "getArchives": return getArchives_();
     case "addWalletTransaction": return addWalletTransaction_(body.transaction);
     case "updateWalletTransaction": return updateWalletTransaction_(body.transaction);
@@ -93,7 +93,17 @@ function ensureArchiveSheets_(ss) {
     }
   });
 }
-function resetPeriod_() {
+
+function requireResetKey_(provided) {
+  const expected = PropertiesService.getScriptProperties().getProperty("RESET_KEY");
+  if (!expected || expected.length < 24) {
+    throw new Error("Reset belum diaktifkan. Atur RESET_KEY di Script Properties terlebih dahulu.");
+  }
+  if (String(provided || "") !== expected) {
+    throw new Error("Kode keamanan reset salah.");
+  }
+}
+\nfunction resetPeriod_() {
   const lock=LockService.getScriptLock(); lock.waitLock(30000);
   try {
     const ss=db_(); ensureArchiveSheets_(ss);
