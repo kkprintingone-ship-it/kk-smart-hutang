@@ -9,7 +9,10 @@ const SHEETS = {
   PEMBAYARAN: ["id_pembayaran","tanggal","id_hutang","jumlah_bayar","catatan"],
   PENGATURAN: ["kunci","nilai"],
   TITIP_UANG: ["id_saldo","id_pelanggan","tanggal_dibuat","status"],
-  MUTASI_SALDO: ["id_transaksi","tanggal","id_pelanggan","jenis","jumlah","keterangan"]
+  MUTASI_SALDO: ["id_transaksi","tanggal","id_pelanggan","jenis","jumlah","keterangan"],
+  ARSIP_HUTANG: ["id_hutang","tanggal","id_pelanggan","keterangan","jumlah_awal","jatuh_tempo","status","diarsipkan_pada","periode"],
+  ARSIP_PEMBAYARAN: ["id_pembayaran","tanggal","id_hutang","jumlah_bayar","catatan","diarsipkan_pada","periode"],
+  ARSIP_MUTASI_SALDO: ["id_transaksi","tanggal","id_pelanggan","jenis","jumlah","keterangan","diarsipkan_pada","periode"]
 };
 
 function doGet(e) {
@@ -44,6 +47,8 @@ function doPost(e) {
 function route_(body) {
   switch(body.action) {
     case "getAll": return getAll_();
+    case "resetPeriod": return resetPeriod_();
+    case "getArchives": return getArchives_();
     case "addWalletTransaction": return addWalletTransaction_(body.transaction);
     case "updateWalletTransaction": return updateWalletTransaction_(body.transaction);
     case "deleteWalletTransaction": return deleteWalletTransaction_(body.id_transaksi);
@@ -75,6 +80,57 @@ function setupDatabase() {
     }
   });
 }
+
+function ensureArchiveSheets_(ss) {
+  ["ARSIP_HUTANG","ARSIP_PEMBAYARAN","ARSIP_MUTASI_SALDO"].forEach(name=>{
+    let sh=ss.getSheetByName(name);
+    if(!sh) sh=ss.insertSheet(name);
+    const headers=SHEETS[name];
+    if(sh.getLastRow()===0) sh.appendRow(headers);
+    else {
+      const current=sh.getRange(1,1,1,Math.max(sh.getLastColumn(),1)).getValues()[0].map(String);
+      if(current.join("|")!==headers.join("|")) throw new Error("Header sheet "+name+" tidak sesuai.");
+    }
+  });
+}
+function resetPeriod_() {
+  const lock=LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const ss=db_(); ensureArchiveSheets_(ss);
+    const stamp=new Date();
+    const period=Utilities.formatDate(stamp,Session.getScriptTimeZone(),"yyyyMMdd-HHmmss");
+    const backupName="KK SMART HUTANG BACKUP "+period;
+    const backup=DriveApp.getFileById(ss.getId()).makeCopy(backupName);
+    const debtSh=ss.getSheetByName("HUTANG"), paySh=ss.getSheetByName("PEMBAYARAN"), walletSh=ss.getSheetByName("MUTASI_SALDO");
+    const archiveDebt=ss.getSheetByName("ARSIP_HUTANG"), archivePay=ss.getSheetByName("ARSIP_PEMBAYARAN"), archiveWallet=ss.getSheetByName("ARSIP_MUTASI_SALDO");
+    const debts=readSheet_(debtSh), payments=readSheet_(paySh), wallets=readSheet_(walletSh);
+    const nowText=Utilities.formatDate(stamp,Session.getScriptTimeZone(),"yyyy-MM-dd HH:mm:ss");
+    if(debts.length) archiveDebt.getRange(archiveDebt.getLastRow()+1,1,debts.length,SHEETS.ARSIP_HUTANG.length).setValues(debts.map(d=>SHEETS.ARSIP_HUTANG.map(k=>k==="diarsipkan_pada"?nowText:k==="periode"?period:(d[k]===undefined?"":d[k]))));
+    if(payments.length) archivePay.getRange(archivePay.getLastRow()+1,1,payments.length,SHEETS.ARSIP_PEMBAYARAN.length).setValues(payments.map(p=>SHEETS.ARSIP_PEMBAYARAN.map(k=>k==="diarsipkan_pada"?nowText:k==="periode"?period:(p[k]===undefined?"":p[k]))));
+    if(wallets.length) archiveWallet.getRange(archiveWallet.getLastRow()+1,1,wallets.length,SHEETS.ARSIP_MUTASI_SALDO.length).setValues(wallets.map(t=>SHEETS.ARSIP_MUTASI_SALDO.map(k=>k==="diarsipkan_pada"?nowText:k==="periode"?period:(t[k]===undefined?"":t[k]))));
+    const paidByDebt={}; payments.forEach(p=>paidByDebt[p.id_hutang]=(paidByDebt[p.id_hutang]||0)+Number(p.jumlah_bayar||0));
+    const carry=debts.filter(d=>Number(d.jumlah_awal)-Number(paidByDebt[d.id_hutang]||0)>0).map(d=>{
+      const remaining=Number(d.jumlah_awal)-Number(paidByDebt[d.id_hutang]||0);
+      return {...d,tanggal:Utilities.formatDate(stamp,Session.getScriptTimeZone(),"yyyy-MM-dd"),keterangan:"Saldo awal periode — "+(d.keterangan||"Hutang lama"),jumlah_awal:remaining,status:"BELUM BAYAR"};
+    });
+    if(debtSh.getLastRow()>1) debtSh.getRange(2,1,debtSh.getLastRow()-1,debtSh.getLastColumn()).clearContent();
+    if(carry.length) debtSh.getRange(2,1,carry.length,SHEETS.HUTANG.length).setValues(carry.map(d=>SHEETS.HUTANG.map(k=>d[k]===undefined?"":d[k])));
+    if(paySh.getLastRow()>1) paySh.getRange(2,1,paySh.getLastRow()-1,paySh.getLastColumn()).clearContent();
+    const walletBalances={}; wallets.forEach(t=>walletBalances[t.id_pelanggan]=(walletBalances[t.id_pelanggan]||0)+(t.jenis==="SETOR"?1:-1)*Number(t.jumlah||0));
+    if(walletSh.getLastRow()>1) walletSh.getRange(2,1,walletSh.getLastRow()-1,walletSh.getLastColumn()).clearContent();
+    const opening=Object.keys(walletBalances).filter(cid=>walletBalances[cid]>0).map(cid=>({
+      id_transaksi:"OPEN-"+period+"-"+cid,tanggal:Utilities.formatDate(stamp,Session.getScriptTimeZone(),"yyyy-MM-dd"),
+      id_pelanggan:cid,jenis:"SETOR",jumlah:walletBalances[cid],keterangan:"Saldo awal titipan periode baru"
+    }));
+    if(opening.length) walletSh.getRange(2,1,opening.length,SHEETS.MUTASI_SALDO.length).setValues(opening.map(t=>SHEETS.MUTASI_SALDO.map(k=>t[k]===undefined?"":t[k])));
+    return {backupName,backupUrl:backup.getUrl(),period,archived:{debts:debts.length,payments:payments.length,walletTransactions:wallets.length},carried:{openDebts:carry.length,walletAccounts:opening.length}};
+  } finally {lock.releaseLock();}
+}
+function getArchives_() {
+  const ss=db_(); ensureArchiveSheets_(ss);
+  return {debts:readSheet_(ss.getSheetByName("ARSIP_HUTANG")),payments:readSheet_(ss.getSheetByName("ARSIP_PEMBAYARAN")),walletTransactions:readSheet_(ss.getSheetByName("ARSIP_MUTASI_SALDO"))};
+}
+
 function getAll_() {
   const ss=db_();
   return {customers:readSheet_(ss.getSheetByName("PELANGGAN")),debts:readSheet_(ss.getSheetByName("HUTANG")),payments:readSheet_(ss.getSheetByName("PEMBAYARAN")),walletAccounts:readSheet_(ss.getSheetByName("TITIP_UANG")),walletTransactions:readSheet_(ss.getSheetByName("MUTASI_SALDO"))};
