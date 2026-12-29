@@ -329,7 +329,7 @@ $("resetPeriod").onclick=async()=>{
  if(!confirm("Konfirmasi terakhir: proses ini mengubah data aktif. Pastikan backup Google Drive dapat dibuat."))return;
  $("resetPeriod").disabled=true;$("archiveMessage").textContent="Memproses backup dan reset...";
  try{
-  const r=await api("resetPeriod");
+  const r=await api("resetPeriod",{resetKey});
   $("archiveMessage").innerHTML='Reset berhasil. Backup: <a target="_blank" rel="noopener" href="'+esc(r.backupUrl)+'">'+esc(r.backupName)+'</a>. Arsip hutang: '+r.archived.debts+', pembayaran: '+r.archived.payments+', titipan: '+r.archived.walletTransactions+'. Saldo hutang dibawa: '+r.carried.openDebts+' transaksi. Saldo titipan dibawa: '+r.carried.walletAccounts+' pelanggan.';
   await refresh();
  }catch(e){$("archiveMessage").textContent="Reset gagal: "+e.message+" Data aktif tidak boleh dianggap sudah direset; periksa backup dan sheet arsip.";
