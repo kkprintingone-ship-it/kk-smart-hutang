@@ -312,3 +312,26 @@ $("closeWalletDetailBottom").onclick=()=>$("walletDetailDialog").close();
 
 $("closeDebtDetail").onclick=()=>$("debtDetailDialog").close();
 $("closeDebtDetailBottom").onclick=()=>$("debtDetailDialog").close();
+
+async function showArchives(){
+ $("archiveContent").innerHTML='<p class="hint">Memuat arsip...</p>'; $("archiveDialog").showModal();
+ try{
+  const data=await api("getArchives");
+  const sections=[["Hutang",data.debts||[]],["Pembayaran",data.payments||[]],["Titip Uang",data.walletTransactions||[]]];
+  $("archiveContent").innerHTML=sections.map(([title,rows])=>'<h4>'+title+' ('+rows.length+')</h4><p class="hint">Data tersimpan di Google Sheets dan tidak dimuat saat aplikasi dibuka.</p>').join("");
+ }catch(e){$("archiveContent").textContent="Gagal memuat arsip: "+e.message;}
+}
+$("viewArchives").onclick=showArchives;
+$("closeArchive").onclick=()=>$("archiveDialog").close();
+$("closeArchiveBottom").onclick=()=>$("archiveDialog").close();
+$("resetPeriod").onclick=async()=>{
+ if(!confirm("Buat backup Google Sheets, arsipkan seluruh riwayat transaksi, lalu bawa sisa hutang dan saldo titipan ke periode baru?"))return;
+ if(!confirm("Konfirmasi terakhir: proses ini mengubah data aktif. Pastikan backup Google Drive dapat dibuat."))return;
+ $("resetPeriod").disabled=true;$("archiveMessage").textContent="Memproses backup dan reset...";
+ try{
+  const r=await api("resetPeriod");
+  $("archiveMessage").innerHTML='Reset berhasil. Backup: <a target="_blank" rel="noopener" href="'+esc(r.backupUrl)+'">'+esc(r.backupName)+'</a>. Arsip hutang: '+r.archived.debts+', pembayaran: '+r.archived.payments+', titipan: '+r.archived.walletTransactions+'. Saldo hutang dibawa: '+r.carried.openDebts+' transaksi. Saldo titipan dibawa: '+r.carried.walletAccounts+' pelanggan.';
+  await refresh();
+ }catch(e){$("archiveMessage").textContent="Reset gagal: "+e.message+" Data aktif tidak boleh dianggap sudah direset; periksa backup dan sheet arsip.";
+ }finally{$("resetPeriod").disabled=false;}
+};
